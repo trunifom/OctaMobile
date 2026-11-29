@@ -7,10 +7,12 @@ Herstellern der Würfel verbunden.
 
 ## Stand
 
-Dieses Projekt enthält **nur ein Android-Grundgerüst mit Startbildschirm**.
-Bluetooth, Würfelverbindungen, Aktionen, Hue, Musik und Hintergrundbetrieb
-sind **noch nicht implementiert**. Ein Build oder Test auf einem Android-Gerät
-wurde noch nicht durchgeführt. Es werden derzeit keine Berechtigungen angefordert.
+Die manuelle Zeiterfassung ist als erste vertikale P1-Implementierung vorhanden:
+Tätigkeiten und Projekte können lokal angelegt, Tätigkeiten gestartet/gewechselt/
+gestoppt und aktive sowie abgeschlossene Einträge in SQLite gespeichert werden.
+Ein Build oder Gerätetest wurde noch nicht durchgeführt, weil JDK 17/Android
+SDK heute nicht installiert werden konnten. Bluetooth, Würfelverbindungen,
+Aktionen, Hue, Musik und Hintergrundbetrieb sind weiterhin nicht implementiert.
 
 ## Technik
 
@@ -43,6 +45,18 @@ sein; die JDK-Einstellung von Android Studio gilt nicht automatisch dort.
 
 Der erste Buildversuch auf dem Entwicklungsrechner scheiterte, weil kein JDK
 gefunden wurde. Das Android SDK war ebenfalls nicht auffindbar.
+
+## Dokumentation
+
+- [KI-Agenten-Status](docs/AGENT_STATUS.md): Fortschritt, Commit-/Buildstatus,
+  offene Entscheidungen und nächste verifizierbare Schritte
+- [Benutzerhandbuch](docs/USER_MANUAL.md): Bedienung, lokale Datenhaltung,
+  Unsicherheit und noch offene Funktionen
+- [Software- und Architektur](docs/ARCHITECTURE.md): Schichten, Datenmodell,
+  Invarianten, Threads und technische Grenzen
+- [Fehlerbehandlung](docs/ERROR_HANDLING.md): Fehlerklassen und stabile Codes
+- [GitHub-Vorbereitung](docs/GITHUB_SETUP.md): Repository-Setup und
+  Veröffentlichungsprüfungen vor einer späteren Freigabe
 
 ## Grenzen und nächste Schritte
 

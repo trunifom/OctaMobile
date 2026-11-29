@@ -1,0 +1,448 @@
+package app.octamobile.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import app.octamobile.domain.Activity
+import app.octamobile.domain.EntryChange
+import app.octamobile.domain.EntrySource
+import app.octamobile.domain.Project
+import app.octamobile.domain.TimeEntry
+
+class OctaDatabase(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, "octamobile.db", null, 1),
+    TimeTrackingStore {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE activities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                project_id INTEGER,
+                archived INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE projects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                archived INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE time_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                activity_id INTEGER NOT NULL,
+                project_id INTEGER,
+                start_epoch_ms INTEGER NOT NULL,
+                start_mono_ms INTEGER,
+                end_epoch_ms INTEGER,
+                source TEXT NOT NULL,
+                uncertain INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX idx_entries_active ON time_entries(end_epoch_ms)")
+        db.execSQL(
+            "CREATE UNIQUE INDEX idx_time_entries_one_active ON time_entries(end_epoch_ms) WHERE end_epoch_ms IS NULL",
+        )
+        db.execSQL("CREATE INDEX idx_entries_activity ON time_entries(activity_id)")
+        db.execSQL(
+            """
+            CREATE TABLE entry_changes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                entry_id INTEGER NOT NULL,
+                changed_at_epoch_ms INTEGER NOT NULL,
+                change_type TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                previous_start_epoch_ms INTEGER,
+                previous_end_epoch_ms INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX idx_entry_changes_entry ON entry_changes(entry_id)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        throw IllegalStateException("OM-TIME-DB-001: Migration from $oldVersion to $newVersion is not implemented.")
+    }
+
+    override fun insertActivity(activity: Activity): Long {
+        val values = ContentValues().apply {
+            put("name", activity.name)
+            put("project_id", activity.projectId)
+            put("archived", if (activity.archived) 1 else 0)
+        }
+        return writableDatabase.insertOrThrow("activities", null, values)
+    }
+
+    override fun insertProject(project: Project): Long {
+        val values = ContentValues().apply {
+            put("name", project.name)
+            put("archived", if (project.archived) 1 else 0)
+        }
+        return writableDatabase.insertOrThrow("projects", null, values)
+    }
+
+    override fun getActivity(id: Long): Activity? =
+        readableDatabase.rawQuery(
+            "SELECT id,name,project_id,archived FROM activities WHERE id=?",
+            arrayOf(id.toString()),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else readActivity(cursor)
+        }
+
+    override fun getProject(id: Long): Project? =
+        readableDatabase.rawQuery(
+            "SELECT id,name,archived FROM projects WHERE id=?",
+            arrayOf(id.toString()),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else readProject(cursor)
+        }
+
+    override fun listActivities(): List<Activity> =
+        readableDatabase.rawQuery(
+            "SELECT id,name,project_id,archived FROM activities WHERE archived=0 ORDER BY name",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readActivity(cursor)) }
+        }
+
+    override fun listProjects(): List<Project> =
+        readableDatabase.rawQuery(
+            "SELECT id,name,archived FROM projects WHERE archived=0 ORDER BY name",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readProject(cursor)) }
+        }
+
+    override fun getActiveEntry(): TimeEntry? =
+        readableDatabase.rawQuery(
+            "SELECT id,activity_id,project_id,start_epoch_ms,start_mono_ms,end_epoch_ms,source,uncertain FROM time_entries WHERE end_epoch_ms IS NULL LIMIT 2",
+            null,
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else {
+                if (cursor.count > 1) {
+                    throw IllegalStateException(
+                        "OM-TIME-DB-002: Mehrere aktive Zeiteinträge gefunden.",
+                    )
+                }
+                readEntry(cursor)
+            }
+        }
+
+    override fun listEntries(): List<TimeEntry> =
+        readableDatabase.rawQuery(
+            "SELECT id,activity_id,project_id,start_epoch_ms,start_mono_ms,end_epoch_ms,source,uncertain FROM time_entries ORDER BY start_epoch_ms DESC",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readEntry(cursor)) }
+        }
+
+    override fun switchActiveEntry(
+        activityId: Long,
+        projectId: Long?,
+        wallNow: Long,
+        monoNow: Long,
+    ): TimeEntry = writableDatabase.runInTransaction {
+        val active = getActiveEntry()
+        if (active != null) {
+            val startMono = active.startMonoMs
+            val uncertain = startMono == null ||
+                monoNow < startMono ||
+                app.octamobile.domain.TimeRules.isClockJump(
+                    wallElapsedMs = wallNow - active.startEpochMs,
+                    monotonicElapsedMs = monoNow - startMono,
+                )
+            val values = ContentValues().apply {
+                put("end_epoch_ms", wallNow)
+                put("uncertain", if (uncertain) 1 else 0)
+            }
+            val rows = update(
+                "time_entries",
+                values,
+                "id=? AND end_epoch_ms IS NULL",
+                arrayOf(active.id.toString()),
+            )
+            if (rows != 1) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-007: Aktiven Eintrag konnte beim Wechsel nicht atomar schließen.",
+                )
+            }
+        }
+
+        val values = ContentValues().apply {
+            put("activity_id", activityId)
+            put("project_id", projectId)
+            put("start_epoch_ms", wallNow)
+            put("start_mono_ms", monoNow)
+            put("source", EntrySource.MANUAL.name)
+            put("uncertain", 0)
+        }
+        val id = insert("time_entries", null, values)
+        if (id < 1) throw IllegalStateException("OM-TIME-DB-003: Zeiteintrag konnte nicht gespeichert werden.")
+        TimeEntry(
+            id = id,
+            activityId = activityId,
+            projectId = projectId,
+            startEpochMs = wallNow,
+            startMonoMs = monoNow,
+        )
+    }
+
+    override fun stopActiveEntry(wallNow: Long, uncertain: Boolean): TimeEntry =
+        writableDatabase.runInTransaction {
+            val active = getActiveEntry()
+                ?: throw IllegalStateException("OM-TIME-DB-004: Kein aktiver Zeiteintrag vorhanden.")
+            val values = ContentValues().apply {
+                put("end_epoch_ms", wallNow)
+                put("uncertain", if (uncertain) 1 else 0)
+            }
+            val rows = update(
+                "time_entries",
+                values,
+                "id=? AND end_epoch_ms IS NULL",
+                arrayOf(active.id.toString()),
+            )
+            if (rows != 1) throw IllegalStateException("OM-TIME-DB-005: Aktiven Eintrag konnte nicht atomar stoppen.")
+            active.copy(endEpochMs = wallNow, uncertain = uncertain)
+        }
+
+    override fun archiveActivity(id: Long) {
+        val rows = writableDatabase.update(
+            "activities",
+            ContentValues().apply { put("archived", 1) },
+            "id=?",
+            arrayOf(id.toString()),
+        )
+        if (rows != 1) {
+            throw IllegalStateException("OM-TIME-DB-009: Tätigkeit konnte nicht archiviert werden.")
+        }
+    }
+
+    override fun archiveProject(id: Long) {
+        val rows = writableDatabase.update(
+            "projects",
+            ContentValues().apply { put("archived", 1) },
+            "id=?",
+            arrayOf(id.toString()),
+        )
+        if (rows != 1) {
+            throw IllegalStateException("OM-TIME-DB-010: Projekt konnte nicht archiviert werden.")
+        }
+    }
+
+    override fun insertEntry(entry: TimeEntry): TimeEntry =
+        writableDatabase.runInTransaction {
+            val activeCount = rawQuery(
+                "SELECT COUNT(*) FROM time_entries WHERE end_epoch_ms IS NULL",
+                null,
+            ).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
+            if (entry.endEpochMs == null && activeCount > 0) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-011: Ein weiterer aktiver Eintrag wäre eine Überschneidung.",
+                )
+            }
+            val values = entryValues(entry)
+            val id = insert("time_entries", null, values)
+            if (id < 1) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-012: Manueller Eintrag konnte nicht gespeichert werden.",
+                )
+            }
+            entry.copy(id = id)
+        }
+
+    override fun correctEntry(
+        id: Long,
+        activityId: Long,
+        projectId: Long?,
+        startEpochMs: Long,
+        endEpochMs: Long?,
+        reason: String,
+        changedAtEpochMs: Long,
+    ): TimeEntry = writableDatabase.runInTransaction {
+        val existing = getEntryById(id)
+            ?: throw IllegalStateException("OM-TIME-DB-013: Eintrag wurde nicht gefunden.")
+        val overlap = listEntries().any { other ->
+            other.id != id && app.octamobile.domain.TimeRules.intervalsOverlap(
+                startEpochMs,
+                endEpochMs,
+                other.startEpochMs,
+                other.endEpochMs,
+            )
+        }
+        if (overlap) {
+            throw IllegalStateException(
+                "OM-TIME-DB-014: Korrektur würde Zeiteinträge überschneiden.",
+            )
+        }
+        val corrected = existing.copy(
+            activityId = activityId,
+            projectId = projectId,
+            startEpochMs = startEpochMs,
+            endEpochMs = endEpochMs,
+            uncertain = existing.uncertain,
+        )
+        val rows = update(
+            "time_entries",
+            entryValues(corrected).apply { remove("id") },
+            "id=?",
+            arrayOf(id.toString()),
+        )
+        if (rows != 1) {
+            throw IllegalStateException(
+                "OM-TIME-DB-015: Eintrag konnte nicht korrigiert werden.",
+            )
+        }
+        insertEntryChange(
+            entryId = id,
+            changedAtEpochMs = changedAtEpochMs,
+            changeType = "CORRECT",
+            reason = reason,
+            previousStart = existing.startEpochMs,
+            previousEnd = existing.endEpochMs,
+        )
+        corrected
+    }
+
+    override fun deleteEntry(id: Long, reason: String, changedAtEpochMs: Long) {
+        writableDatabase.runInTransaction {
+            val existing = getEntryById(id)
+                ?: throw IllegalStateException("OM-TIME-DB-016: Eintrag wurde nicht gefunden.")
+            if (existing.endEpochMs == null) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-017: Laufender Eintrag kann nicht gelöscht werden.",
+                )
+            }
+            insertEntryChange(
+                entryId = id,
+                changedAtEpochMs = changedAtEpochMs,
+                changeType = "DELETE",
+                reason = reason,
+                previousStart = existing.startEpochMs,
+                previousEnd = existing.endEpochMs,
+            )
+            val rows = delete("time_entries", "id=?", arrayOf(id.toString()))
+            if (rows != 1) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-018: Eintrag konnte nicht gelöscht werden.",
+                )
+            }
+        }
+    }
+
+    override fun listEntryChanges(entryId: Long): List<EntryChange> =
+        readableDatabase.rawQuery(
+            "SELECT id,entry_id,changed_at_epoch_ms,change_type,reason,previous_start_epoch_ms,previous_end_epoch_ms FROM entry_changes WHERE entry_id=? ORDER BY changed_at_epoch_ms DESC",
+            arrayOf(entryId.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        EntryChange(
+                            id = cursor.getLong(0),
+                            entryId = cursor.getLong(1),
+                            changedAtEpochMs = cursor.getLong(2),
+                            changeType = cursor.getString(3),
+                            reason = cursor.getString(4),
+                            previousStartEpochMs = cursor.getIfNotNull(5),
+                            previousEndEpochMs = cursor.getIfNotNull(6),
+                        ),
+                    )
+                }
+            }
+        }
+
+    private fun readActivity(cursor: android.database.Cursor) = Activity(
+        id = cursor.getLong(0),
+        name = cursor.getString(1),
+        projectId = cursor.getIfNotNull(2),
+        archived = cursor.getInt(3) == 1,
+    )
+
+    private fun readProject(cursor: android.database.Cursor) = Project(
+        id = cursor.getLong(0),
+        name = cursor.getString(1),
+        archived = cursor.getInt(2) == 1,
+    )
+
+    private fun readEntry(cursor: android.database.Cursor) = TimeEntry(
+        id = cursor.getLong(0),
+        activityId = cursor.getLong(1),
+        projectId = cursor.getIfNotNull(2),
+        startEpochMs = cursor.getLong(3),
+        startMonoMs = cursor.getIfNotNull(4),
+        endEpochMs = cursor.getIfNotNull(5),
+        source = runCatching { EntrySource.valueOf(cursor.getString(6)) }
+            .getOrElse { EntrySource.MANUAL },
+        uncertain = cursor.getInt(7) == 1,
+    )
+
+    private fun android.database.Cursor.getIfNotNull(index: Int): Long? =
+        if (isNull(index)) null else getLong(index)
+
+    private fun entryValues(entry: TimeEntry): ContentValues =
+        ContentValues().apply {
+            put("activity_id", entry.activityId)
+            if (entry.projectId == null) putNull("project_id") else put("project_id", entry.projectId)
+            put("start_epoch_ms", entry.startEpochMs)
+            if (entry.startMonoMs == null) putNull("start_mono_ms") else put("start_mono_ms", entry.startMonoMs)
+            if (entry.endEpochMs == null) putNull("end_epoch_ms") else put("end_epoch_ms", entry.endEpochMs)
+            put("source", entry.source.name)
+            put("uncertain", if (entry.uncertain) 1 else 0)
+        }
+
+    private fun getEntryById(id: Long): TimeEntry? =
+        readableDatabase.rawQuery(
+            "SELECT id,activity_id,project_id,start_epoch_ms,start_mono_ms,end_epoch_ms,source,uncertain FROM time_entries WHERE id=?",
+            arrayOf(id.toString()),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else readEntry(cursor)
+        }
+
+    private fun insertEntryChange(
+        entryId: Long,
+        changedAtEpochMs: Long,
+        changeType: String,
+        reason: String,
+        previousStart: Long?,
+        previousEnd: Long?,
+    ) {
+        val values = ContentValues().apply {
+            put("entry_id", entryId)
+            put("changed_at_epoch_ms", changedAtEpochMs)
+            put("change_type", changeType)
+            put("reason", reason)
+            if (previousStart == null) putNull("previous_start_epoch_ms") else put("previous_start_epoch_ms", previousStart)
+            if (previousEnd == null) putNull("previous_end_epoch_ms") else put("previous_end_epoch_ms", previousEnd)
+        }
+        val id = insert("entry_changes", null, values)
+        if (id < 1) {
+            throw IllegalStateException(
+                "OM-TIME-DB-019: Änderungsnachweis konnte nicht gespeichert werden.",
+            )
+        }
+    }
+
+    private inline fun <T> SQLiteDatabase.runInTransaction(block: SQLiteDatabase.() -> T): T {
+        beginTransaction()
+        return try {
+            val result = block()
+            setTransactionSuccessful()
+            result
+        } finally {
+            endTransaction()
+        }
+    }
+}

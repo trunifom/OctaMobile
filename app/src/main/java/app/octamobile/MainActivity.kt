@@ -1,0 +1,473 @@
+package app.octamobile
+
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.weight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.octamobile.data.OctaDatabase
+import app.octamobile.domain.Activity
+import app.octamobile.domain.ActiveRecoveryStatus
+import app.octamobile.domain.Clock
+import app.octamobile.domain.Project
+import app.octamobile.domain.TimeEntry
+import app.octamobile.domain.TimeRules
+import app.octamobile.domain.TimeTrackingEngine
+import app.octamobile.domain.InvalidInputException
+import app.octamobile.domain.OctaTimeException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.Duration
+
+data class TimeTrackingUiState(
+    val activities: List<Activity> = emptyList(),
+    val projects: List<Project> = emptyList(),
+    val entries: List<TimeEntry> = emptyList(),
+    val activeEntry: TimeEntry? = null,
+    val recoveryStatus: ActiveRecoveryStatus = ActiveRecoveryStatus.None,
+    val error: String? = null,
+)
+
+class AndroidClock : Clock {
+    override fun wallEpochMillis(): Long = System.currentTimeMillis()
+    override fun monotonicElapsedMillis(): Long = SystemClock.elapsedRealtime()
+}
+
+class TimeTrackingViewModel(
+    private val engine: TimeTrackingEngine,
+    private val clock: Clock,
+) : ViewModel() {
+    private val _state = MutableStateFlow(TimeTrackingUiState())
+    val state: StateFlow<TimeTrackingUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val next = TimeTrackingUiState(
+                    activities = engine.activities(),
+                    projects = engine.projects(),
+                    entries = engine.entries(),
+                    activeEntry = engine.activeEntry(),
+                    recoveryStatus = engine.recoveryStatus(),
+                )
+                withContext(Dispatchers.Main) { _state.value = next }
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun addProject(name: String) = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            engine.createProject(name)
+            refresh()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
+    fun addActivity(name: String, projectId: Long?) =
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                engine.createActivity(name, projectId)
+                refresh()
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+
+    fun switchTo(activityId: Long) = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            engine.switchTo(activityId)
+            refresh()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
+    fun stop() = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            engine.stop()
+            refresh()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
+    fun clearError() {
+        _state.value = _state.value.copy(error = null)
+    }
+
+    private fun showError(error: Exception) {
+        val message = when (error) {
+            is InvalidInputException ->
+                "${error.code}: ${error.message.orEmpty()}"
+            is OctaTimeException ->
+                "${error.code}: ${error.message.orEmpty()}"
+            else ->
+                "OM-TIME-DB-006: Die lokale Datenbank konnte nicht verarbeitet werden."
+        }.take(220)
+        viewModelScope.launch(Dispatchers.Main) {
+            _state.value = _state.value.copy(error = message)
+        }
+    }
+
+    fun wallTime(): Long = clock.wallEpochMillis()
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    val database = remember { OctaDatabase(this) }
+                    val clock = remember { AndroidClock() }
+                    val viewModel: TimeTrackingViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                @Suppress("UNCHECKED_CAST")
+                                return TimeTrackingViewModel(
+                                    TimeTrackingEngine(database, clock),
+                                    clock,
+                                ) as T
+                            }
+                        },
+                    )
+                    StartScreen(viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartScreen(viewModel: TimeTrackingViewModel) {
+    val state by viewModel.state.collectAsState()
+    var showActivityDialog by remember { mutableStateOf(false) }
+    var showProjectDialog by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(viewModel.wallTime()) }
+
+    LaunchedEffect(state.activeEntry?.id) {
+        while (state.activeEntry != null) {
+            now = viewModel.wallTime()
+            delay(1000)
+        }
+    }
+
+    state.error?.let { error ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            confirmButton = { TextButton(onClick = viewModel::clearError) { Text("OK") } },
+            title = { Text("Datenbank- oder Eingabefehler") },
+            text = { Text(error) },
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("OctaMobile", style = MaterialTheme.typography.headlineMedium)
+        Text("Lokale Zeiterfassung", style = MaterialTheme.typography.bodyMedium)
+
+        ActiveEntryCard(
+            state.activeEntry,
+            state.activities,
+            state.recoveryStatus,
+            now,
+        ) { viewModel.stop() }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { showActivityDialog = true }) {
+                Text("Tätigkeit anlegen")
+            }
+            OutlinedButton(onClick = { showProjectDialog = true }) {
+                Text("Projekt anlegen")
+            }
+        }
+
+        Text(
+            "Tätigkeiten",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (state.activities.isEmpty()) {
+            Text("Noch keine Tätigkeiten angelegt.")
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(0.5f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(state.activities, key = { it.id }) { activity ->
+                    ActivityRow(activity, state.activeEntry) {
+                        viewModel.switchTo(activity.id)
+                    }
+                }
+            }
+        }
+
+        Text(
+            "Zeitjournal",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (state.entries.isEmpty()) {
+            Text("Noch keine Einträge vorhanden.")
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(0.5f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(state.entries.take(20), key = { it.id }) { entry ->
+                    val name = state.activities.firstOrNull { it.id == entry.activityId }?.name
+                        ?: "Archivierte Tätigkeit"
+                    EntryRow(entry, name)
+                }
+            }
+        }
+    }
+
+    if (showProjectDialog) {
+        NameDialog(
+            title = "Projekt",
+            label = "Projektname",
+            onDismiss = { showProjectDialog = false },
+            onConfirm = {
+                viewModel.addProject(it)
+                showProjectDialog = false
+            },
+        )
+    }
+    if (showActivityDialog) {
+        ActivityDialog(
+            projects = state.projects,
+            onDismiss = { showActivityDialog = false },
+            onConfirm = { name, projectId ->
+                viewModel.addActivity(name, projectId)
+                showActivityDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun ActiveEntryCard(
+    entry: TimeEntry?,
+    activities: List<Activity>,
+    recoveryStatus: ActiveRecoveryStatus,
+    now: Long,
+    onStop: () -> Unit,
+) {
+    val activeName = entry?.let { active ->
+        activities.firstOrNull { it.id == active.activityId }?.name
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    ) {
+        Text(
+            text = if (activeName == null) "Keine Tätigkeit läuft" else "Läuft: $activeName",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (entry != null) {
+            val duration = (now - entry.startEpochMs).coerceAtLeast(0)
+            Text("Dauer: ${formatDuration(duration)}")
+            Text("Beginn: ${formatInstant(entry.startEpochMs)}")
+            if (entry.uncertain) {
+                Text("Uhrzeitänderung erkannt – Dauer bitte prüfen.")
+            }
+            if (recoveryStatus is ActiveRecoveryStatus.RequiresReview) {
+                Text(
+                    "Nach Neustart prüfen: Die Dauer ist nicht vollständig verlässlich.",
+                )
+            }
+            OutlinedButton(onClick = onStop) { Text("Stoppen") }
+        }
+    }
+}
+
+@Composable
+private fun ActivityRow(
+    activity: Activity,
+    activeEntry: TimeEntry?,
+    onStart: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = activity.name,
+            modifier = Modifier.weight(1f),
+        )
+        val active = activeEntry?.activityId == activity.id
+        if (active) {
+            OutlinedButton(onClick = onStart, enabled = false) { Text("Aktiv") }
+        } else {
+            Button(onClick = onStart) { Text("Starten") }
+        }
+
+        @Composable
+        private fun EntryRow(entry: TimeEntry, activityName: String) {
+            val end = entry.endEpochMs
+            val status = when {
+                end == null -> "läuft"
+                entry.uncertain -> "beendet, unsicher"
+                else -> "beendet"
+            }
+            val duration = end?.minus(entry.startEpochMs)?.coerceAtLeast(0)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("$activityName – $status")
+                Text(
+                    "${formatInstant(entry.startEpochMs)}" +
+                        if (end != null) " bis ${formatInstant(end)}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (duration != null) {
+                    Text("Dauer: ${formatDuration(duration)}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    label: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    val validation = TimeRules.validateName(name)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name) },
+                enabled = validation == null,
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(label) },
+                isError = name.isNotBlank() && validation != null,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (validation == null) onConfirm(name) }),
+            )
+        },
+    )
+}
+
+@Composable
+private fun ActivityDialog(
+    projects: List<Project>,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Long?) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var projectIndex by remember { mutableStateOf(-1) }
+    val validation = TimeRules.validateName(name)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(
+                        name,
+                        if (projectIndex >= 0) projects[projectIndex].id else null,
+                    )
+                },
+                enabled = validation == null,
+            ) { Text("Speichern") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        title = { Text("Tätigkeit") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Tätigkeitsname") },
+                    isError = name.isNotBlank() && validation != null,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                )
+                if (projects.isNotEmpty()) {
+                    Text("Projekt:")
+                    projects.forEachIndexed { index, project ->
+                        OutlinedButton(
+                            onClick = { projectIndex = if (projectIndex == index) -1 else index },
+                            enabled = true,
+                        ) {
+                            Text(
+                                if (projectIndex == index) "Ausgewählt: ${project.name}"
+                                else project.name,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+private fun formatDuration(durationMs: Long): String {
+    val duration = Duration.ofMillis(durationMs)
+    val hours = duration.toHours()
+    val minutes = duration.minus(Duration.ofHours(hours)).toMinutes()
+    val seconds = duration.seconds % 60
+    return String.format("%02d:%02d:%02d", hours, minutes, seconds)
+}
+
+private fun formatInstant(epochMs: Long): String =
+    Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss"))

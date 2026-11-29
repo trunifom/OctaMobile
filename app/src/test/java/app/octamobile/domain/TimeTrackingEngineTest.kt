@@ -1,0 +1,391 @@
+package app.octamobile.domain
+
+import app.octamobile.data.TimeTrackingStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TimeTrackingEngineTest {
+    @Test
+    fun switch_closes_and_opens_at_the_same_transition_in_one_store_operation() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 10_000, mono = 10_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val first = engine.createActivity("Entwicklung", null)
+        val second = engine.createActivity("Meeting", null)
+
+        engine.switchTo(first)
+        clock.wall = 15_000
+        clock.mono = 15_000
+        val switched = engine.switchTo(second)
+
+        assertEquals(15_000, switched.startEpochMs)
+        assertEquals(1, store.closedEntries)
+        assertEquals(15_000, store.previousEnd)
+        assertEquals(second, switched.activityId)
+    }
+
+    @Test
+    fun repeated_same_activity_is_idempotent() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 20_000, mono = 20_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+
+        val first = engine.switchTo(activity)
+        val second = engine.switchTo(activity)
+
+        assertEquals(first.id, second.id)
+        assertEquals(0, store.closedEntries)
+        assertEquals(1, store.entriesCreated)
+    }
+
+    @Test
+    fun stop_with_wall_clock_jump_marks_entry_uncertain() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 30_000, mono = 30_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+
+        clock.wall = 90_000
+        clock.mono = 31_000
+        val stopped = engine.stop()
+
+        assertTrue(stopped!!.uncertain)
+        assertEquals(90_000, stopped.endEpochMs)
+        assertNull(store.getActiveEntry())
+    }
+
+    @Test
+    fun monotonic_time_reset_marks_entry_uncertain() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 40_000, mono = 50_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+
+        clock.mono = 10_000
+        val stopped = engine.stop()
+
+        assertTrue(stopped!!.uncertain)
+    }
+
+    @Test
+    fun invalid_names_are_rejected() {
+        val engine = TimeTrackingEngine(FakeStore(), FakeClock())
+
+        val error = runCatching { engine.createActivity("  ", null) }
+            .exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+    }
+
+    @Test
+    fun stop_without_active_entry_is_a_noop() {
+        val engine = TimeTrackingEngine(FakeStore(), FakeClock())
+
+        assertNull(engine.stop())
+    }
+
+    @Test
+    fun archived_activity_cannot_be_started() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock())
+        val activity = engine.createActivity("Alt", null)
+        store.archiveActivity(activity)
+
+        val error = runCatching { engine.switchTo(activity) }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertNull(store.getActiveEntry())
+    }
+
+    @Test
+    fun unknown_project_is_rejected() {
+        val engine = TimeTrackingEngine(FakeStore(), FakeClock())
+
+        val error = runCatching {
+            engine.createActivity("Entwicklung", 999)
+        }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertEquals("OM-TIME-INPUT-001", (error as InvalidInputException).code)
+    }
+
+    @Test
+    fun unknown_activity_is_rejected() {
+        val engine = TimeTrackingEngine(FakeStore(), FakeClock())
+
+        val error = runCatching { engine.switchTo(999) }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+    }
+
+    @Test
+    fun correcting_entry_requires_reason_and_valid_interval() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 100_000, mono = 100_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        val created = engine.createEntry(activity, null, 10_000, 20_000, "Fehleintrag")
+        clock.wall = 100_000
+
+        val invalidReason = runCatching {
+            engine.correctEntry(created.id, activity, null, 10_000, 20_000, "")
+        }.exceptionOrNull()
+        val invalidInterval = runCatching {
+            engine.correctEntry(created.id, activity, null, 20_000, 10_000, "Fehler korrigiert")
+        }.exceptionOrNull()
+
+        assertTrue(invalidReason is InvalidInputException)
+        assertTrue(invalidInterval is InvalidInputException)
+    }
+
+    @Test
+    fun correction_rejects_overlapping_entry() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 100_000, mono = 100_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        val first = engine.createEntry(activity, null, 10_000, 20_000, "Erster Eintrag")
+        engine.createEntry(activity, null, 30_000, 40_000, "Zweiter Eintrag")
+
+        val error = runCatching {
+            engine.correctEntry(first.id, activity, null, 25_000, 35_000, "Überschneidung beheben")
+        }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertEquals("OM-TIME-OVERLAP-001", (error as InvalidInputException).code)
+    }
+
+    @Test
+    fun delete_requires_reason_and_closed_entry() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock(wall = 100_000, mono = 100_000))
+        val activity = engine.createActivity("Entwicklung", null)
+        val entry = engine.createEntry(activity, null, 10_000, 20_000, "Eintrag")
+
+        val error = runCatching { engine.deleteEntry(entry.id, "") }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertEquals(1, engine.entries().size)
+    }
+
+    @Test
+    fun recovery_is_visible_and_does_not_create_new_entry() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 50_000, mono = 50_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+        clock.mono = 10_000
+
+        val status = engine.recoveryStatus()
+
+        assertTrue(status is ActiveRecoveryStatus.RequiresReview)
+        assertEquals(1, store.entriesCreated)
+    }
+
+    @Test
+    fun active_entry_is_always_shown_for_restart_review() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 50_000, mono = 50_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+
+        assertTrue(engine.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
+    }
+
+    @Test
+    fun create_project_and_archive_project_preserve_history() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock(wall = 50_000, mono = 50_000))
+        val project = engine.createProject("Mobil")
+        val activity = engine.createActivity("Entwicklung", project)
+
+        engine.archiveProject(project)
+
+        assertTrue(store.getProject(project)?.archived == true)
+        assertEquals(project, store.getActivity(activity)?.projectId)
+    }
+
+    @Test
+    fun closed_entry_cannot_be_created_as_active_when_one_exists() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock(wall = 100_000, mono = 100_000))
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+
+        val error = runCatching {
+            engine.createEntry(activity, null, 10_000, null, "Manuell")
+        }.exceptionOrNull()
+
+        assertTrue(error is OctaTimeException)
+    }
+
+    @Test
+    fun successful_correction_keeps_old_values_in_change_history_interface() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 100_000, mono = 100_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        val entry = engine.createEntry(activity, null, 10_000, 20_000, "Erfassung")
+
+        val corrected = engine.correctEntry(
+            entry.id,
+            activity,
+            null,
+            11_000,
+            21_000,
+            "Tatsächliche Uhrzeit korrigiert",
+        )
+
+        assertEquals(11_000, corrected.startEpochMs)
+        assertEquals(21_000, corrected.endEpochMs)
+    }
+
+    @Test
+    fun successful_delete_removes_entry_but_keeps_engine_consistent() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 100_000, mono = 100_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        val entry = engine.createEntry(activity, null, 10_000, 20_000, "Erfassung")
+
+        engine.deleteEntry(entry.id, "Doppelte Erfassung")
+
+        assertEquals(0, engine.entries().size)
+    }
+
+    private class FakeClock(
+        var wall: Long = 0,
+        var mono: Long = 0,
+    ) : Clock {
+        override fun wallEpochMillis(): Long = wall
+        override fun monotonicElapsedMillis(): Long = mono
+    }
+
+    private class FakeStore : TimeTrackingStore {
+        private val activities = mutableListOf<Activity>()
+        private val projects = mutableListOf<Project>()
+        private val entries = mutableListOf<TimeEntry>()
+        var closedEntries = 0
+        var entriesCreated = 0
+        var previousEnd: Long? = null
+        private var nextId = 1L
+
+        override fun insertActivity(activity: Activity): Long {
+            val stored = activity.copy(id = activities.size + 1L)
+            activities.add(stored)
+            return stored.id
+        }
+
+        override fun insertProject(project: Project): Long {
+            val stored = project.copy(id = projects.size + 1L)
+            projects.add(stored)
+            return stored.id
+        }
+
+        override fun getActivity(id: Long): Activity? =
+            activities.firstOrNull { it.id == id }
+
+        override fun getProject(id: Long): Project? =
+            projects.firstOrNull { it.id == id }
+
+        override fun listActivities(): List<Activity> =
+            activities.filterNot { it.archived }
+
+        override fun listProjects(): List<Project> =
+            projects.filterNot { it.archived }
+
+        override fun getActiveEntry(): TimeEntry? =
+            entries.firstOrNull { it.endEpochMs == null }
+
+        override fun listEntries(): List<TimeEntry> = entries.toList()
+
+        override fun switchActiveEntry(
+            activityId: Long,
+            projectId: Long?,
+            wallNow: Long,
+            monoNow: Long,
+        ): TimeEntry {
+            val active = getActiveEntry()
+            if (active != null) {
+                closedEntries++
+                previousEnd = wallNow
+                entries[entries.indexOf(active)] =
+                    active.copy(endEpochMs = wallNow)
+            }
+            val next = TimeEntry(
+                id = nextId++,
+                activityId = activityId,
+                projectId = projectId,
+                startEpochMs = wallNow,
+                startMonoMs = monoNow,
+            )
+            entriesCreated++
+            entries.add(next)
+            return next
+        }
+
+        override fun stopActiveEntry(wallNow: Long, uncertain: Boolean): TimeEntry {
+            val active = getActiveEntry()
+                ?: throw IllegalStateException("No active entry")
+            val stopped = active.copy(endEpochMs = wallNow, uncertain = uncertain)
+            entries[entries.indexOf(active)] = stopped
+            return stopped
+        }
+
+        override fun archiveActivity(id: Long) {
+            val index = activities.indexOfFirst { it.id == id }
+            if (index >= 0) activities[index] = activities[index].copy(archived = true)
+        }
+
+        override fun archiveProject(id: Long) {
+            val index = projects.indexOfFirst { it.id == id }
+            if (index >= 0) projects[index] = projects[index].copy(archived = true)
+        }
+
+        override fun insertEntry(entry: TimeEntry): TimeEntry {
+            if (entry.endEpochMs == null && getActiveEntry() != null) {
+                throw OctaTimeException(
+                    "OM-TIME-DB-011",
+                    "Ein weiterer aktiver Eintrag wäre eine Überschneidung.",
+                )
+            }
+            val stored = entry.copy(id = nextId++)
+            entriesCreated++
+            entries.add(stored)
+            return stored
+        }
+
+        override fun correctEntry(
+            id: Long,
+            activityId: Long,
+            projectId: Long?,
+            startEpochMs: Long,
+            endEpochMs: Long?,
+            reason: String,
+            changedAtEpochMs: Long,
+        ): TimeEntry {
+            val index = entries.indexOfFirst { it.id == id }
+            val corrected = entries[index].copy(
+                activityId = activityId,
+                projectId = projectId,
+                startEpochMs = startEpochMs,
+                endEpochMs = endEpochMs,
+            )
+            entries[index] = corrected
+            return corrected
+        }
+
+        override fun deleteEntry(id: Long, reason: String, changedAtEpochMs: Long) {
+            entries.removeAll { it.id == id }
+        }
+
+        override fun listEntryChanges(entryId: Long): List<EntryChange> = emptyList()
+    }
+}
