@@ -67,6 +67,12 @@ class TimeTrackingEngine(
         val activity = store.getActivity(id)
             ?: throw InvalidInputException("Die Tätigkeit existiert nicht.")
         if (activity.archived) return
+        if (store.getActiveEntry()?.activityId == id) {
+            throw InvalidInputException(
+                "Eine laufende Tätigkeit muss zuerst gestoppt werden.",
+                "OM-TIME-INPUT-004",
+            )
+        }
         store.archiveActivity(id)
     }
 

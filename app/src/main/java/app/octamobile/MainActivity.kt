@@ -48,6 +48,7 @@ import app.octamobile.domain.TimeRules
 import app.octamobile.domain.TimeTrackingEngine
 import app.octamobile.domain.InvalidInputException
 import app.octamobile.domain.OctaTimeException
+import app.octamobile.ui.theme.OctaMobileTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +60,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.Duration
+import java.util.Locale
 
 data class TimeTrackingUiState(
     val activities: List<Activity> = emptyList(),
@@ -139,6 +141,24 @@ class TimeTrackingViewModel(
         }
     }
 
+    fun archiveActivity(activityId: Long) = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            engine.archiveActivity(activityId)
+            refresh()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
+    fun archiveProject(projectId: Long) = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            engine.archiveProject(projectId)
+            refresh()
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
     fun clearError() {
         _state.value = _state.value.copy(error = null)
     }
@@ -164,9 +184,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            OctaMobileTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val database = remember { OctaDatabase(this) }
+                    val database = remember { OctaDatabase(this@MainActivity) }
                     val clock = remember { AndroidClock() }
                     val viewModel: TimeTrackingViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
@@ -245,8 +265,29 @@ private fun StartScreen(viewModel: TimeTrackingViewModel) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(state.activities, key = { it.id }) { activity ->
-                    ActivityRow(activity, state.activeEntry) {
-                        viewModel.switchTo(activity.id)
+                    ActivityRow(
+                        activity = activity,
+                        activeEntry = state.activeEntry,
+                        onStart = { viewModel.switchTo(activity.id) },
+                        onArchive = { viewModel.archiveActivity(activity.id) },
+                    )
+                }
+            }
+        }
+
+        if (state.projects.isNotEmpty()) {
+            Text(
+                "Projekte",
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            LazyColumn(
+                modifier = Modifier.weight(0.25f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(state.projects, key = { it.id }) { project ->
+                    ProjectRow(project) {
+                        viewModel.archiveProject(project.id)
                     }
                 }
             }
@@ -336,6 +377,7 @@ private fun ActivityRow(
     activity: Activity,
     activeEntry: TimeEntry?,
     onStart: () -> Unit,
+    onArchive: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -351,27 +393,39 @@ private fun ActivityRow(
         } else {
             Button(onClick = onStart) { Text("Starten") }
         }
+        TextButton(onClick = onArchive) { Text("Archivieren") }
+    }
+}
 
-        @Composable
-        private fun EntryRow(entry: TimeEntry, activityName: String) {
-            val end = entry.endEpochMs
-            val status = when {
-                end == null -> "läuft"
-                entry.uncertain -> "beendet, unsicher"
-                else -> "beendet"
-            }
-            val duration = end?.minus(entry.startEpochMs)?.coerceAtLeast(0)
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text("$activityName – $status")
-                Text(
-                    "${formatInstant(entry.startEpochMs)}" +
-                        if (end != null) " bis ${formatInstant(end)}" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                if (duration != null) {
-                    Text("Dauer: ${formatDuration(duration)}")
-                }
-            }
+@Composable
+private fun ProjectRow(project: Project, onArchive: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(project.name, modifier = Modifier.weight(1f))
+        TextButton(onClick = onArchive) { Text("Archivieren") }
+    }
+}
+
+@Composable
+private fun EntryRow(entry: TimeEntry, activityName: String) {
+    val end = entry.endEpochMs
+    val status = when {
+        end == null -> "läuft"
+        entry.uncertain -> "beendet, unsicher"
+        else -> "beendet"
+    }
+    val duration = end?.minus(entry.startEpochMs)?.coerceAtLeast(0)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("$activityName – $status")
+        Text(
+            "${formatInstant(entry.startEpochMs)}" +
+                if (end != null) " bis ${formatInstant(end)}" else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (duration != null) {
+            Text("Dauer: ${formatDuration(duration)}")
         }
     }
 }
@@ -465,7 +519,7 @@ private fun formatDuration(durationMs: Long): String {
     val hours = duration.toHours()
     val minutes = duration.minus(Duration.ofHours(hours)).toMinutes()
     val seconds = duration.seconds % 60
-    return String.format("%02d:%02d:%02d", hours, minutes, seconds)
+    return String.format(Locale.GERMANY, "%02d:%02d:%02d", hours, minutes, seconds)
 }
 
 private fun formatInstant(epochMs: Long): String =

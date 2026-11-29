@@ -11,6 +11,7 @@
 | 29.11.2026 21:55 CET | kein Commit für P1; Arbeitsbaum enthält uncommitted Änderungen | P1 manuelle Erfassung | begonnen, nicht verifiziert | SQLite/Compose/Domain ergänzt; Build, Tests und Gerätetest noch nicht ausgeführt. |
 | 29.11.2026 21:55 CET | kein Commit; Arbeitsbaum enthält uncommitted Änderungen | P1 Fehler-/Korrekturhärtung | begonnen, nicht verifiziert | Errorcodes, Recoverystatus, Archivierung, manuelle Einträge und Änderungsjournal ergänzt; Syntax-/Buildprüfung fehlt. |
 | 29.11.2026 22:00 CET | `e8f6573` | P1 Basis-/Härtungscommit | commit erstellt, noch nicht Android-verifiziert | Umfangreiche P1-Quelle, Unit-Test-Dateien und vier Dokumenttypen committed. JDK 17/Android SDK/ADB fehlen; kein Build, kein Testlauf und kein Gerätetest. |
+| 29.11.2026 22:03 CET | e8f6573; neue Änderungen uncommitted | Android-Projektbasis und GUI | begonnen, nicht verifiziert | Material-3-Theme, deutsche Ressourcen, Manifest, Backup-Ausschlüsse, App-Symbol und Archivierungsaktionen ergänzt. Keine Laufzeitberechtigungen angefordert. Kein Build oder Gerätetest. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach

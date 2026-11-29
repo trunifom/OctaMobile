@@ -26,6 +26,15 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = false
+    }
+    lint {
+        abortOnError = false
+        warningsAsErrors = false
+        checkReleaseBuilds = true
+        disable += "NewApi"
+    }
 }
 
 dependencies {

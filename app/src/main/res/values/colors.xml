@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="octa_primary">#315B7D</color>
+    <color name="octa_primary_container">#D7E5F2</color>
+    <color name="octa_surface">#FCFBF7</color>
+    <color name="octa_background">#F4F7FA</color>
+</resources>

@@ -86,6 +86,17 @@ Compose-Callbacks direkt.
 - BLE
 - Musik
 
+## Projektstruktur
+
+- `app/src/main/java/app/octamobile/MainActivity.kt`: Android-Entrypoint,
+  Compose-Oberfläche und ViewModel
+- `app/src/main/java/app/octamobile/domain`: reine Fachlogik und Uhrabstraktion
+- `app/src/main/java/app/octamobile/data`: Store-Vertrag und SQLite-Adapter
+- `app/src/main/java/app/octamobile/ui/theme`: Material-Theme, Farben und Typografie
+- `app/src/main/res`: Manifest-Ressourcen, Strings, Theme, Icons und Datenschutz-
+  Regeln für Backup/Transfer
+- `app/src/test/java`: JVM-Unit-Tests mit Fakes statt Android-Hardware
+
 ## Architekturgrenzen
 
 Die Domain darf keine Android-Klassen voraussetzen. Android-Adapter dürfen

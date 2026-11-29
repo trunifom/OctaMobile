@@ -213,6 +213,20 @@ class TimeTrackingEngineTest {
     }
 
     @Test
+    fun active_activity_cannot_be_archived() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock(wall = 50_000, mono = 50_000))
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+
+        val error = runCatching { engine.archiveActivity(activity) }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertEquals("OM-TIME-INPUT-004", (error as InvalidInputException).code)
+        assertTrue(store.getActivity(activity)?.archived == false)
+    }
+
+    @Test
     fun closed_entry_cannot_be_created_as_active_when_one_exists() {
         val store = FakeStore()
         val engine = TimeTrackingEngine(store, FakeClock(wall = 100_000, mono = 100_000))

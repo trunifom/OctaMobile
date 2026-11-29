@@ -57,6 +57,8 @@ gefunden wurde. Das Android SDK war ebenfalls nicht auffindbar.
 - [Fehlerbehandlung](docs/ERROR_HANDLING.md): Fehlerklassen und stabile Codes
 - [GitHub-Vorbereitung](docs/GITHUB_SETUP.md): Repository-Setup und
   Veröffentlichungsprüfungen vor einer späteren Freigabe
+- [Android-Projekt und GUI](docs/ANDROID_PROJECT.md): Ressourcen, Theme,
+  Berechtigungen, Manifest, Datenhaltung und nächste Buildprüfungen
 
 ## Grenzen und nächste Schritte
 

@@ -2,4 +2,10 @@
     <string name="app_name">OctaMobile</string>
     <string name="project_description">Eine eigenständige Android-App für die Steuerung mit Bluetooth-Würfeln.</string>
     <string name="project_status">Projektgrundlage: Bluetooth, Aktionen und Geräteanbindungen sind noch nicht implementiert.</string>
+    <string name="manual_tracking">Manuelle Zeiterfassung</string>
+    <string name="no_active_tracking">Keine Tätigkeit läuft</string>
+    <string name="start_activity">Tätigkeit starten</string>
+    <string name="stop_tracking">Stoppen</string>
+    <string name="create_activity">Tätigkeit anlegen</string>
+    <string name="create_project">Projekt anlegen</string>
 </resources>
