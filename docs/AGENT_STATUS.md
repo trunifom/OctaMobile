@@ -14,6 +14,7 @@
 | 29.11.2026 22:03 CET | e8f6573; neue Änderungen uncommitted | Android-Projektbasis und GUI | begonnen, nicht verifiziert | Material-3-Theme, deutsche Ressourcen, Manifest, Backup-Ausschlüsse, App-Symbol und Archivierungsaktionen ergänzt. Keine Laufzeitberechtigungen angefordert. Kein Build oder Gerätetest. |
 | 29.11.2026 22:07 CET | `ad079b3`; neue Änderungen uncommitted | P1 CSV/Migration | begonnen, nicht verifiziert | UTF-8-CSV-Domainformatierung, Formel-Injektionsschutz und explizite Datenbankversionskonstanten ergänzt. Kein Android-Build-/Testlauf. |
 | 29.11.2026 22:09 CET | `49f359d` | P1 CSV/Migration | commit erstellt, nicht Android-verifiziert | CSV-Domainformatierung, Formula-Injektionsschutz, DST-/Zeitzonentests und konservative Migrationserkennung committed. Kein Build, kein Testlauf, kein Gerätetest. |
+| 29.11.2026 22:10 CET | `49f359d`; neue Änderungen uncommitted | P1 CSV-Android-Export | begonnen, nicht verifiziert | Storage-Acess-Framework-Dateiauswahl, UTF-8/BOM-Ausgabe, Exportwarnung und Erfolgs-/Fehlerstatus ergänzt. Kein Build, kein Testlauf, kein Gerätetest. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach

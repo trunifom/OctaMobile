@@ -87,3 +87,5 @@ Diese Befehle wurden noch nicht ausgeführt.
 - app-interne SQLite-Datenbank mit Versionskonstanten
 - Migration wird konservativ abgelehnt, wenn kein definierter Pfad existiert
 - laufende Einträge werden beim Neustart zur Prüfung sichtbar gemacht
+- CSV-Export verwendet Storage Access Framework und verlangt keine Speicherberechtigung
+- CSV-Export zeigt eine Datenschutz-/Sicherheitswarnung vor der Dateiablage

@@ -2,8 +2,10 @@ package app.octamobile
 
 import android.os.Bundle
 import android.os.SystemClock
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,6 +71,7 @@ data class TimeTrackingUiState(
     val activeEntry: TimeEntry? = null,
     val recoveryStatus: ActiveRecoveryStatus = ActiveRecoveryStatus.None,
     val error: String? = null,
+    val exportStatus: String? = null,
 )
 
 class AndroidClock : Clock {
@@ -163,6 +166,38 @@ class TimeTrackingViewModel(
         _state.value = _state.value.copy(error = null)
     }
 
+    fun clearExportStatus() {
+        _state.value = _state.value.copy(exportStatus = null)
+    }
+
+    fun prepareCsvExport(onReady: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val state = _state.value
+                val csv = TimeRules.csvForEntries(
+                    entries = engine.entries(),
+                    activities = state.activities,
+                    projects = state.projects,
+                    zoneId = ZoneId.systemDefault(),
+                )
+                withContext(Dispatchers.Main) { onReady(csv) }
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun showExportResult(success: Boolean, reason: String? = null) {
+        _state.value = _state.value.copy(
+            exportStatus = if (success) {
+                "CSV-Datei erfolgreich gespeichert."
+            } else {
+                if (reason.isNullOrBlank()) "CSV-Export abgebrochen."
+                else "OM-TIME-EXPORT-001: $reason"
+            },
+        )
+    }
+
     private fun showError(error: Exception) {
         val message = when (error) {
             is InvalidInputException ->
@@ -181,8 +216,17 @@ class TimeTrackingViewModel(
 }
 
 class MainActivity : ComponentActivity() {
+    private var pendingCsv: String? = null
+    private var pendingViewModel: TimeTrackingViewModel? = null
+    private lateinit var createCsvDocument: androidx.activity.result.ActivityResultLauncher<String>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createCsvDocument = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("text/csv"),
+        ) { uri ->
+            handleCsvDocumentResult(uri)
+        }
         setContent {
             OctaMobileTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -199,18 +243,75 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     )
-                    StartScreen(viewModel)
+                    StartScreen(
+                        viewModel = viewModel,
+                        onRequestCsvExport = { requestCsvExport(viewModel) },
+                    )
                 }
             }
         }
     }
+
+    private fun requestCsvExport(viewModel: TimeTrackingViewModel) {
+        pendingViewModel = viewModel
+        // Prepare the export off the UI thread, then return to the main thread
+        // before invoking the Android document picker.
+        viewModel.prepareCsvExport { csv ->
+            pendingCsv = csv
+            val filename = "octamobile-${System.currentTimeMillis()}.csv"
+            createCsvDocument.launch(filename)
+        }
+    }
+
+    private fun handleCsvDocumentResult(uri: Uri?) {
+        val csv = pendingCsv
+        val viewModel = pendingViewModel
+        if (uri == null) {
+            viewModel?.showExportResult(false)
+            clearPendingExport()
+            return
+        }
+        if (csv == null) {
+            viewModel?.showExportResult(false, "Kein Exportinhalt verfügbar.")
+            clearPendingExport()
+            return
+        }
+
+        try {
+            contentResolver.openOutputStream(uri, "wt")?.use { stream ->
+                stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    // A BOM improves CSV opening in spreadsheet applications.
+                    writer.write('\uFEFF'.toString())
+                    writer.write(csv)
+                    writer.flush()
+                }
+            } ?: throw SecurityException("Die gewählte Datei konnte nicht geöffnet werden.")
+            viewModel?.showExportResult(true)
+        } catch (error: Exception) {
+            viewModel?.showExportResult(
+                false,
+                "Die Datei konnte nicht gespeichert werden.",
+            )
+        } finally {
+            clearPendingExport()
+        }
+    }
+
+    private fun clearPendingExport() {
+        pendingCsv = null
+        pendingViewModel = null
+    }
 }
 
 @Composable
-private fun StartScreen(viewModel: TimeTrackingViewModel) {
+private fun StartScreen(
+    viewModel: TimeTrackingViewModel,
+    onRequestCsvExport: () -> Unit,
+) {
     val state by viewModel.state.collectAsState()
     var showActivityDialog by remember { mutableStateOf(false) }
     var showProjectDialog by remember { mutableStateOf(false) }
+    var showExportWarning by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(viewModel.wallTime()) }
 
     LaunchedEffect(state.activeEntry?.id) {
@@ -249,6 +350,16 @@ private fun StartScreen(viewModel: TimeTrackingViewModel) {
             }
             OutlinedButton(onClick = { showProjectDialog = true }) {
                 Text("Projekt anlegen")
+            }
+            OutlinedButton(onClick = { showExportWarning = true }) {
+                Text("CSV exportieren")
+            }
+        }
+
+        state.exportStatus?.let { status ->
+            Text(status)
+            TextButton(onClick = viewModel::clearExportStatus) {
+                Text("Meldung schließen")
             }
         }
 
@@ -332,6 +443,31 @@ private fun StartScreen(viewModel: TimeTrackingViewModel) {
             onConfirm = { name, projectId ->
                 viewModel.addActivity(name, projectId)
                 showActivityDialog = false
+            },
+        )
+    }
+    if (showExportWarning) {
+        AlertDialog(
+            onDismissRequest = { showExportWarning = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExportWarning = false
+                        onRequestCsvExport()
+                    },
+                ) { Text("Export bestätigen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportWarning = false }) {
+                    Text("Abbrechen")
+                }
+            },
+            title = { Text("Arbeitszeitdaten exportieren") },
+            text = {
+                Text(
+                    "Die CSV-Datei enthält Tätigkeiten, Projekte, Zeitpunkte und Unsicherheitsmarkierungen. " +
+                        "Die Datei ist nicht automatisch verschlüsselt. Prüfen Sie das Ziel sorgfältig.",
+                )
             },
         )
     }

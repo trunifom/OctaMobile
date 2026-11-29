@@ -502,6 +502,7 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 29.11.2026 | Erste P1-Implementierung für manuelle Zeiterfassung angefangen. | Tätigkeiten/Projekte, SQLite-Persistenz, atomare Wechsel/Stops, Compose-Oberfläche und Domain-Tests ergänzt. Noch nicht gebaut oder auf einem Gerät ausgeführt; JDK 17/Android SDK fehlen. |
 | 29.11.2026 21:55 CET | P1-Fehler- und Änderungshärtung angefangen. | Stabile Fehlercodes, Recovery-Anzeige, manuelle Einträge, Überlappungs-/Eingabevalidierung, Archivierung und Änderungsjournal ergänzt. Neue Dokumente für KI-Agenten, Nutzer, Architektur, Fehler und GitHub-Vorbereitung angelegt. Kein Commit und kein Build/Test; JDK 17/Android SDK fehlen. |
 | 29.11.2026 22:03 CET | Android-Projektbasis für P1 ergänzt. | Material-3-/Dark-/Dynamic-Theme, deutsche Ressourcen, App-Symbol, Manifest- und Backup-Regeln sowie Archivierungsaktionen ergänzt. P1 fordert weiterhin keine Laufzeitberechtigungen an. Kein Build oder Gerätetest. |
+| 29.11.2026 22:10 CET | Android-CSV-Export begonnen. | Storage Access Framework, UTF-8/BOM-Ausgabe, Nutzerwarnung und sichtbare Exportfehler ergänzt. Kein Build, kein Unit-Testlauf oder Gerätetest. |
 
 ## 19. Offene Entscheidungen vor betroffenen Phasen
 

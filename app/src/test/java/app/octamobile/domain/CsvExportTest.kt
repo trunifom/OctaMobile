@@ -42,7 +42,7 @@ class CsvExportTest {
         assertTrue(csv.contains("start_utc"))
         assertTrue(csv.contains("Entwicklung"))
         assertTrue(csv.contains("Mobilität"))
-        assertTrue(csv.contains("Europe/"))
+        assertTrue(csv.contains("+01:00") || csv.contains("+02:00"))
         assertFalse(csv.contains("=SUM"))
     }
 
