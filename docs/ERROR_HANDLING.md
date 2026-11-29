@@ -23,7 +23,7 @@ persönlichen Daten oder vollständigen Gerätekennungen.
 | `OM-TIME-INPUT-003` | Korrekturbegründung zu lang. |
 | `OM-TIME-INPUT-004` | Laufende Tätigkeit darf nicht archiviert werden. |
 | `OM-TIME-OVERLAP-001` | Neuer oder korrigierter Eintrag überschneidet bestehenden Eintrag. |
-| `OM-TIME-DB-001` | Datenbankaktualisierung ohne implementierte Migration. |
+| `OM-TIME-DB-001` | Datenbankaktualisierung ohne oder mit ungültigem/fehlendem Migrationspfad. |
 | `OM-TIME-DB-002` | Mehrere aktive Einträge gefunden. |
 | `OM-TIME-DB-003` | Neuer Eintrag konnte nicht eingefügt werden. |
 | `OM-TIME-DB-004` | Stop ohne aktiven Eintrag. |

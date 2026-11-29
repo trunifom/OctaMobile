@@ -79,3 +79,11 @@ werden. Die vorgesehenen Prüfbefehle sind:
 ```
 
 Diese Befehle wurden noch nicht ausgeführt.
+
+## Aktuelle P1-Erweiterungen
+
+- CSV-Domainformatierung mit UTC- und lokaler Spalte
+- Schutz vor Tabellen-Spreadsheets-Formelinjektion
+- app-interne SQLite-Datenbank mit Versionskonstanten
+- Migration wird konservativ abgelehnt, wenn kein definierter Pfad existiert
+- laufende Einträge werden beim Neustart zur Prüfung sichtbar gemacht

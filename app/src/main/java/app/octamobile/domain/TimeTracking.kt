@@ -1,6 +1,9 @@
 package app.octamobile.domain
 
 import kotlin.math.abs
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 data class Activity(
     val id: Long = 0,
@@ -47,6 +50,56 @@ interface Clock {
 }
 
 object TimeRules {
+    fun escapeCsvCell(value: String): String {
+        val trimmed = value.trim()
+        val safe = if (trimmed.isNotEmpty() &&
+            trimmed.first() in charArrayOf('=', '+', '-', '@', '\t', '\r')
+        ) "'$trimmed" else trimmed
+        val quoted = safe.replace("\"", "\"\"")
+        return "\"$quoted\""
+    }
+
+    fun csvForEntries(
+        entries: List<TimeEntry>,
+        activities: List<Activity>,
+        projects: List<Project>,
+        zoneId: ZoneId,
+    ): String {
+        val header = listOf(
+            "id",
+            "tatigkeit",
+            "projekt",
+            "start_utc",
+            "start_lokal",
+            "ende_utc",
+            "ende_lokal",
+            "quelle",
+            "unsicher",
+        ).joinToString(",") { escapeCsvCell(it) }
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
+        val rows = entries.sortedByDescending { it.startEpochMs }.map { entry ->
+            val activityName = activities.firstOrNull { it.id == entry.activityId }?.name
+                ?: "Unbekannte oder archivierte Tätigkeit"
+            val projectName = entry.projectId?.let { projectId ->
+                projects.firstOrNull { it.id == projectId }?.name
+            } ?: ""
+            val startInstant = Instant.ofEpochMilli(entry.startEpochMs)
+            val endInstant = entry.endEpochMs?.let(Instant::ofEpochMilli)
+            listOf(
+                entry.id.toString(),
+                activityName,
+                projectName,
+                startInstant.toString(),
+                startInstant.atZone(zoneId).format(formatter),
+                endInstant?.toString() ?: "",
+                endInstant?.atZone(zoneId)?.format(formatter) ?: "",
+                entry.source.name,
+                if (entry.uncertain) "ja" else "nein",
+            ).joinToString(",") { escapeCsvCell(it) }
+        }
+        return (listOf(header) + rows).joinToString("\n") + "\n"
+    }
+
     fun validateName(name: String): String? {
         val trimmed = name.trim()
         return when {

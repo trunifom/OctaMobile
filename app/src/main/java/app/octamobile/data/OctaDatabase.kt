@@ -11,8 +11,18 @@ import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
 
 class OctaDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "octamobile.db", null, 1),
+    SQLiteOpenHelper(
+        context.applicationContext,
+        DATABASE_NAME,
+        null,
+        DATABASE_VERSION,
+    ),
     TimeTrackingStore {
+
+    companion object {
+        const val DATABASE_VERSION = 1
+        const val DATABASE_NAME = "octamobile.db"
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -70,7 +80,18 @@ class OctaDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw IllegalStateException("OM-TIME-DB-001: Migration from $oldVersion to $newVersion is not implemented.")
+        if (oldVersion >= newVersion) {
+            throw IllegalStateException(
+                "OM-TIME-DB-001: Ungültige Datenbankmigration von $oldVersion zu $newVersion.",
+            )
+        }
+        for (version in oldVersion until newVersion) {
+            when (version) {
+                else -> throw IllegalStateException(
+                    "OM-TIME-DB-001: Keine Migration von Datenbankversion $version zu ${version + 1}.",
+                )
+            }
+        }
     }
 
     override fun insertActivity(activity: Activity): Long {
