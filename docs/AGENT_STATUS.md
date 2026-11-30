@@ -32,6 +32,7 @@ beschreiben Codeänderungen, keine Abnahme.
 | 30.11.2026 09:36 CET | `5bf44b9` | Startoberfläche | commit erstellt, nicht Android-verifiziert | Gemeinsames Scrolllayout, Statuskarte, Screenreader-Beschriftungen, stabile Projektwahl und verbesserter Dunkelkontrast. Kontrast der festen Primärfarbpaare mit Node berechnet; Compose-Tests ergänzt, Gradle-Tasks mangels Java nicht gestartet. |
 | 30.11.2026 10:18:37 CET | `4a1566e` | Darstellungseinstellung | commit erstellt, nicht Android-verifiziert | System/Hell/Dunkel per DataStore und GUI, explizite Lese-/Schreibfehler und Testquellen. Neue Gradle-Abhängigkeit noch nicht aufgelöst; Gradle-Aufruf scheiterte vor den Tasks mangels Java. |
 | 30.11.2026 12:07 CET | `6de1398` (HEAD bei Einrichtung) | GitHub-Verbindung | lokal eingerichtet | `origin` auf das vom Nutzer angegebene Repository gesetzt; `git ls-remote --symref origin` erfolgreich ohne Referenzen. Kein Push; Schreibzugriff ungeprüft. Remote-Konfiguration ist nicht Teil eines Commits. |
+| 30.11.2026 12:09 CET | `d3e6d6b` | Erster GitHub-Push | auf GitHub bestätigt | Lesende Abfrage zeigt GitHub-`master` und `HEAD` auf demselben Commit wie der damalige lokale `master`; `origin/master` ist als Upstream eingerichtet. Spätere lokale Commits sind separat zu pushen. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach

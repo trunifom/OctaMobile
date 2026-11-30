@@ -514,6 +514,7 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 30.11.2026 09:36 CET (`5bf44b9`) | Startoberfläche und Projektwahl überarbeitet. | Durchgehend scrollbares Layout, semantische Beschriftungen und stabile Auswahl nach Projekt-ID; feste Primärkontraste rechnerisch geprüft. Compose-Testquellen vorhanden, Android-Build und visuelle Prüfung ausstehend. |
 | 30.11.2026 10:18:37 CET (`4a1566e`) | Lokale Darstellungseinstellung vorbereitet. | System/Hell/Dunkel mit DataStore und GUI, sichtbaren Lese-/Schreibfehlern sowie Testquellen. Die neue Abhängigkeit, Tests und Android-Ausführung sind mangels Java/SDK ungeprüft. |
 | 30.11.2026 12:07 CET (HEAD bei Einrichtung: `6de1398`) | GitHub-Remote lokal eingerichtet. | `origin` zeigt auf das vom Nutzer angegebene Repository; lesender Zugriff erfolgreich, keine Referenzen gefunden. Kein Push, Schreibzugriff ungeprüft. |
+| 30.11.2026 12:09 CET (`d3e6d6b`) | Erster GitHub-Push überprüft. | GitHub-`master` und der damalige lokale `master` zeigen auf denselben Commit; `origin/master` ist als Upstream eingerichtet. Spätere lokale Commits benötigen einen erneuten Push durch den Nutzer. |
 
 Der eigene Hash eines Dokumentationscommits kann nicht Bestandteil dieses
 Commits sein; er wird im nächsten Statusupdate nachgetragen oder ist mit
