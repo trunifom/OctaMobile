@@ -21,7 +21,7 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary = OctaBlueDark,
-    onPrimary = TextOnPrimary,
+    onPrimary = TextOnPrimaryDark,
     primaryContainer = OctaBlueContainerDark,
     secondary = OctaTealDark,
 )

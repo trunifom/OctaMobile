@@ -11,15 +11,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,10 +39,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -289,9 +300,9 @@ private fun StartScreen(
     onRequestCsvExport: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
-    var showActivityDialog by remember { mutableStateOf(false) }
-    var showProjectDialog by remember { mutableStateOf(false) }
-    var showExportWarning by remember { mutableStateOf(false) }
+    var showActivityDialog by rememberSaveable { mutableStateOf(false) }
+    var showProjectDialog by rememberSaveable { mutableStateOf(false) }
+    var showExportWarning by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(viewModel.wallTime()) }
     var monotonicNow by remember { mutableStateOf(viewModel.monotonicTime()) }
 
@@ -313,101 +324,19 @@ private fun StartScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("OctaMobile", style = MaterialTheme.typography.headlineMedium)
-        Text("Lokale Zeiterfassung", style = MaterialTheme.typography.bodyMedium)
-
-        ActiveEntryCard(
-            state.activeEntry,
-            state.activities,
-            state.recoveryStatus,
-            now,
-            monotonicNow,
-        ) { viewModel.stop() }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(onClick = { showActivityDialog = true }) {
-                Text("Tätigkeit anlegen")
-            }
-            OutlinedButton(onClick = { showProjectDialog = true }) {
-                Text("Projekt anlegen")
-            }
-            OutlinedButton(onClick = { showExportWarning = true }, enabled = !state.exportInProgress) {
-                Text("CSV exportieren")
-            }
-        }
-
-        state.exportStatus?.let { status ->
-            Text(status)
-            TextButton(onClick = viewModel::clearExportStatus) {
-                Text("Meldung schließen")
-            }
-        }
-
-        Text(
-            "Tätigkeiten",
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (state.activities.isEmpty()) {
-            Text("Noch keine Tätigkeiten angelegt.")
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(0.5f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(state.activities, key = { it.id }) { activity ->
-                    ActivityRow(
-                        activity = activity,
-                        activeEntry = state.activeEntry,
-                        onStart = { viewModel.switchTo(activity.id) },
-                        onArchive = { viewModel.archiveActivity(activity.id) },
-                    )
-                }
-            }
-        }
-
-        if (state.projects.isNotEmpty()) {
-            Text(
-                "Projekte",
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            LazyColumn(
-                modifier = Modifier.weight(0.25f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(state.projects, key = { it.id }) { project ->
-                    ProjectRow(project) {
-                        viewModel.archiveProject(project.id)
-                    }
-                }
-            }
-        }
-
-        Text(
-            "Zeitjournal",
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (state.entries.isEmpty()) {
-            Text("Noch keine Einträge vorhanden.")
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(0.5f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(state.entries.take(20), key = { it.id }) { entry ->
-                    val name = state.activities.firstOrNull { it.id == entry.activityId }?.name
-                        ?: "Archivierte Tätigkeit"
-                    EntryRow(entry, name)
-                }
-            }
-        }
-    }
+    TrackingOverview(
+        state = state,
+        now = now,
+        monotonicNow = monotonicNow,
+        onCreateActivity = { showActivityDialog = true },
+        onCreateProject = { showProjectDialog = true },
+        onRequestExport = { showExportWarning = true },
+        onDismissExportStatus = viewModel::clearExportStatus,
+        onStart = viewModel::switchTo,
+        onStop = viewModel::stop,
+        onArchiveActivity = viewModel::archiveActivity,
+        onArchiveProject = viewModel::archiveProject,
+    )
 
     if (showProjectDialog) {
         NameDialog(
@@ -458,6 +387,114 @@ private fun StartScreen(
 }
 
 @Composable
+internal fun TrackingOverview(
+    state: TimeTrackingUiState,
+    now: Long,
+    monotonicNow: Long,
+    onCreateActivity: () -> Unit,
+    onCreateProject: () -> Unit,
+    onRequestExport: () -> Unit,
+    onDismissExportStatus: () -> Unit,
+    onStart: (Long) -> Unit,
+    onStop: () -> Unit,
+    onArchiveActivity: (Long) -> Unit,
+    onArchiveProject: (Long) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag("tracking-overview"),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "header") {
+            Column {
+                Text(
+                    "OctaMobile",
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text("Lokale Zeiterfassung", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        item(key = "active") {
+            ActiveEntryCard(
+                state.activeEntry,
+                state.activities,
+                state.recoveryStatus,
+                now,
+                monotonicNow,
+                onStop,
+            )
+        }
+        item(key = "actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(onClick = onCreateActivity, modifier = Modifier.fillMaxWidth()) {
+                    Text("Tätigkeit anlegen")
+                }
+                OutlinedButton(onClick = onCreateProject, modifier = Modifier.fillMaxWidth()) {
+                    Text("Projekt anlegen")
+                }
+                OutlinedButton(
+                    onClick = onRequestExport,
+                    enabled = !state.exportInProgress,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("CSV exportieren") }
+            }
+        }
+        state.exportStatus?.let { status ->
+            item(key = "export-status") {
+                Column {
+                    Text(status)
+                    TextButton(onClick = onDismissExportStatus) { Text("Meldung schließen") }
+                }
+            }
+        }
+        item(key = "activities-title") { SectionHeading("Tätigkeiten") }
+        if (state.activities.isEmpty()) {
+            item(key = "activities-empty") { Text("Noch keine Tätigkeiten angelegt. Legen Sie eine Tätigkeit an.") }
+        } else {
+            items(state.activities, key = { "activity-${it.id}" }) { activity ->
+                ActivityRow(
+                    activity = activity,
+                    activeEntry = state.activeEntry,
+                    onStart = { onStart(activity.id) },
+                    onArchive = { onArchiveActivity(activity.id) },
+                )
+            }
+        }
+        if (state.projects.isNotEmpty()) {
+            item(key = "projects-title") { SectionHeading("Projekte") }
+            items(state.projects, key = { "project-${it.id}" }) { project ->
+                ProjectRow(project) { onArchiveProject(project.id) }
+            }
+        }
+        item(key = "entries-title") { SectionHeading("Letzte Zeiteinträge") }
+        if (state.entries.isEmpty()) {
+            item(key = "entries-empty") { Text("Noch keine Zeiteinträge vorhanden.") }
+        } else {
+            if (state.entries.size > 20) {
+                item(key = "entries-limit") {
+                    Text("Es werden die letzten 20 Einträge angezeigt.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            items(state.entries.take(20), key = { "entry-${it.id}" }) { entry ->
+                val name = state.activities.firstOrNull { it.id == entry.activityId }?.name
+                    ?: "Tätigkeit nicht verfügbar"
+                EntryRow(entry, name)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+@Composable
 private fun ActiveEntryCard(
     entry: TimeEntry?,
     activities: List<Activity>,
@@ -469,34 +506,40 @@ private fun ActiveEntryCard(
     val activeName = entry?.let { active ->
         activities.firstOrNull { it.id == active.activityId }?.name
     }
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
-        Text(
-            text = if (activeName == null) "Keine Tätigkeit läuft" else "Läuft: $activeName",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (entry != null) {
-            val duration = if (recoveryStatus is ActiveRecoveryStatus.Recovered &&
-                recoveryStatus.entry.id == entry.id
-            ) {
-                TimeRules.elapsedIfReliable(entry, now, monotonicNow)
-            } else null
-            if (duration != null) {
-                Text("Dauer: ${formatDuration(duration)}")
-            } else {
-                Text("Dauer nicht verlässlich verfügbar; Eintrag bitte prüfen.")
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Aktuelle Erfassung", style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = when {
+                    entry == null -> "Keine Tätigkeit läuft"
+                    activeName == null -> "Tätigkeit läuft; Name nicht verfügbar"
+                    else -> "Läuft: $activeName"
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (entry != null) {
+                val duration = if (recoveryStatus is ActiveRecoveryStatus.Recovered &&
+                    recoveryStatus.entry.id == entry.id
+                ) {
+                    TimeRules.elapsedIfReliable(entry, now, monotonicNow)
+                } else null
+                if (duration != null) {
+                    Text("Dauer: ${formatDuration(duration)}")
+                } else {
+                    Text("Dauer nicht verlässlich verfügbar; Eintrag bitte prüfen.")
+                }
+                Text("Beginn: ${formatInstant(entry.startEpochMs)}")
+                if (entry.uncertain) {
+                    Text("Eintrag als unsicher markiert; bitte prüfen.")
+                }
+                if (recoveryStatus is ActiveRecoveryStatus.RequiresReview && recoveryStatus.entry.id == entry.id) {
+                    Text("Die Zeitbasis ist nicht vollständig verlässlich; bitte prüfen.")
+                }
+                OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text("Stoppen") }
             }
-            Text("Beginn: ${formatInstant(entry.startEpochMs)}")
-            if (entry.uncertain) {
-                Text("Uhrzeitänderung erkannt – Dauer bitte prüfen.")
-            }
-            if (recoveryStatus is ActiveRecoveryStatus.RequiresReview) {
-                Text(
-                    "Nach Neustart prüfen: Die Dauer ist nicht vollständig verlässlich.",
-                )
-            }
-            OutlinedButton(onClick = onStop) { Text("Stoppen") }
         }
     }
 }
@@ -508,21 +551,35 @@ private fun ActivityRow(
     onStart: () -> Unit,
     onArchive: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = activity.name,
-            modifier = Modifier.weight(1f),
-        )
-        val active = activeEntry?.activityId == activity.id
-        if (active) {
-            OutlinedButton(onClick = onStart, enabled = false) { Text("Aktiv") }
-        } else {
-            Button(onClick = onStart) { Text("Starten") }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(activity.name, style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val active = activeEntry?.activityId == activity.id
+                if (active) {
+                    OutlinedButton(onClick = onStart, enabled = false, modifier = Modifier.weight(1f)) {
+                        Text("Aktiv")
+                    }
+                } else {
+                    Button(
+                        onClick = onStart,
+                        modifier = Modifier.weight(1f).semantics {
+                            contentDescription = "Tätigkeit ${activity.name} starten"
+                        },
+                    ) { Text("Starten") }
+                }
+                TextButton(
+                    onClick = onArchive,
+                    modifier = Modifier.weight(1f).semantics {
+                        contentDescription = "Tätigkeit ${activity.name} archivieren"
+                    },
+                ) { Text("Archivieren") }
+            }
         }
-        TextButton(onClick = onArchive) { Text("Archivieren") }
     }
 }
 
@@ -533,7 +590,10 @@ private fun ProjectRow(project: Project, onArchive: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(project.name, modifier = Modifier.weight(1f))
-        TextButton(onClick = onArchive) { Text("Archivieren") }
+        TextButton(
+            onClick = onArchive,
+            modifier = Modifier.semantics { contentDescription = "Projekt ${project.name} archivieren" },
+        ) { Text("Archivieren") }
     }
 }
 
@@ -548,7 +608,7 @@ private fun EntryRow(entry: TimeEntry, activityName: String) {
     val duration = if (!entry.uncertain && end != null && end >= entry.startEpochMs) {
         end - entry.startEpochMs
     } else null
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("$activityName – $status")
         Text(
             "${formatInstant(entry.startEpochMs)}" +
@@ -568,7 +628,7 @@ private fun NameDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     val validation = TimeRules.validateName(name)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -586,6 +646,9 @@ private fun NameDialog(
                 onValueChange = { name = it },
                 label = { Text(label) },
                 isError = name.isNotBlank() && validation != null,
+                supportingText = {
+                    if (name.isNotBlank() && validation != null) Text(validation)
+                },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (validation == null) onConfirm(name) }),
             )
@@ -594,50 +657,64 @@ private fun NameDialog(
 }
 
 @Composable
-private fun ActivityDialog(
+internal fun ActivityDialog(
     projects: List<Project>,
     onDismiss: () -> Unit,
     onConfirm: (String, Long?) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var projectIndex by remember { mutableStateOf(-1) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var selectedProjectId by rememberSaveable { mutableStateOf<Long?>(null) }
     val validation = TimeRules.validateName(name)
+    val selectedProjectMissing = selectedProjectId != null && projects.none { it.id == selectedProjectId }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(
-                        name,
-                        if (projectIndex >= 0) projects[projectIndex].id else null,
-                    )
+                    onConfirm(name, selectedProjectId)
                 },
-                enabled = validation == null,
+                enabled = validation == null && !selectedProjectMissing,
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
         title = { Text("Tätigkeit") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Tätigkeitsname") },
                     isError = name.isNotBlank() && validation != null,
+                    supportingText = {
+                        if (name.isNotBlank() && validation != null) Text(validation)
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 )
-                if (projects.isNotEmpty()) {
-                    Text("Projekt:")
-                    projects.forEachIndexed { index, project ->
-                        OutlinedButton(
-                            onClick = { projectIndex = if (projectIndex == index) -1 else index },
-                            enabled = true,
-                        ) {
-                            Text(
-                                if (projectIndex == index) "Ausgewählt: ${project.name}"
-                                else project.name,
-                            )
-                        }
+                Text("Projekt (optional):")
+                if (selectedProjectMissing) {
+                    Text(
+                        "Das gewählte Projekt ist nicht mehr verfügbar. Bitte wählen Sie erneut.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { selectedProjectId = null },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (selectedProjectId == null) "Ausgewählt: Ohne Projekt" else "Ohne Projekt")
+                }
+                projects.forEach { project ->
+                    OutlinedButton(
+                        onClick = { selectedProjectId = project.id },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (selectedProjectId == project.id) "Ausgewählt: ${project.name}"
+                            else project.name,
+                        )
                     }
                 }
             }

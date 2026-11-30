@@ -19,6 +19,14 @@ oder ausgeführt. Bluetooth, Würfel, Musik und Smart Home sind nicht implementi
    aktive Eintrag eine Prüfmeldung; eine vollständige Wiederherstellung und
    Entscheidungsmöglichkeit fehlen.
 
+Die experimentelle Startseite ist als zusammenhängende Übersicht geplant:
+Sie kann nach unten zu Tätigkeiten, Projekten und den letzten Zeiteinträgen
+gescrollt werden. Bei mehr als 20 Zeiteinträgen wird auf die Begrenzung der
+Anzeige hingewiesen; die Daten werden dadurch nicht gelöscht. Beim Anlegen
+einer Tätigkeit kann ein Projekt oder ausdrücklich „Ohne Projekt“ gewählt
+werden. Ist ein ausgewähltes Projekt zwischenzeitlich nicht mehr verfügbar,
+ist vor dem Speichern eine neue Auswahl nötig.
+
 ## Datenspeicherung
 
 Die Arbeitszeitdaten werden lokal in der app-privaten SQLite-Datenbank

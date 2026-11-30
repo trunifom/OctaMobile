@@ -45,6 +45,9 @@ dynamischen Android-12+-Farben. Die Startansicht zeigt:
 
 Die Oberfläche verwendet deutsche Texte. Rückmeldungen unterscheiden Leere,
 Aktiv, Unsicher und Fehler.
+Die Startseite verwendet eine gemeinsame scrollbare Liste und angeordnete
+Aktionsschaltflächen. Für kleine Displays und große Schrift stehen Testquellen
+bereit; Android-, Geräte- und TalkBack-Ergebnisse fehlen noch.
 
 ## App-Daten
 
@@ -60,7 +63,7 @@ Sicherung muss Nutzerwahl, Umfang und Exportwarnung enthalten.
 
 ## Ressourcen
 
-- `values/strings.xml`: Benutzertexte
+- `values/strings.xml`: ausgewählte Benutzertexte; weitere Texte stehen derzeit direkt im Compose-Code
 - `values/colors.xml`: Statusfarben
 - `values/themes.xml`: Android-Window-Theme
 - `ui/theme`: Compose-Theme
@@ -78,7 +81,7 @@ werden. Die vorgesehenen Prüfbefehle sind:
 .\gradlew.bat :app:assembleDebug
 ```
 
-Diese Befehle wurden noch nicht ausgeführt.
+Diese Befehle konnten mangels Java noch keine Gradle-Tasks ausführen.
 
 ## Aktuelle P1-Erweiterungen
 

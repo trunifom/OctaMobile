@@ -160,6 +160,23 @@ Prozessende benötigen weiterhin die Datenbankinvarianten. Der Clock-Check
 kann auf die Engine-Synchronisation warten. Coroutine- und Android-Tests sind
 noch nicht ausgeführt.
 
+## Startoberfläche
+
+Eine `LazyColumn` enthält Statuskarte, untereinander angeordnete Aktionen,
+Tätigkeiten, Projekte und höchstens 20 aktuelle Einträge. Damit sind die
+Bereiche nicht mehr auf mehrere feste Scrollhöhen verteilt. Überschriften
+sind semantisch gekennzeichnet; Start- und Archivierungsaktionen erhalten
+Beschreibungen mit Tätigkeits- beziehungsweise Projektnamen. Der Dialog
+speichert die ausgewählte Projekt-ID statt eines Listenindexes und verlangt
+eine neue Auswahl, wenn dieses Projekt verschwindet. Dialogeingaben sind für
+Activity-Neuerstellung speicherbar.
+
+Im festen Hell-/Dunkeltheme wurde der Kontrast der Primärfarbe und ihrer
+Textfarbe rechnerisch überprüft (7,18:1 beziehungsweise 8,42:1). Dynamische
+Farben, andere Farbkombinationen, TalkBack, große Schrift und kleine Displays
+müssen auf Android geprüft werden. Compose-Instrumentierungstests sind als
+Testquelle vorhanden, wurden aber nicht ausgeführt.
+
 ## Noch nicht implementiert
 
 - Android-Migrationstests und weitere Migrationspfade
