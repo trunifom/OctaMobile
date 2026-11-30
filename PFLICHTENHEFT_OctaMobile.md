@@ -508,7 +508,7 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 30.11.2026 07:52 CET (`9d9194e`) | Uhrvertrauen und Wiederherstellung konservativer behandelt. | Testquellen ergänzt; Android-Ausführung ausstehend. |
 | 30.11.2026 07:56 CET (`bd830d1`) | CSV-Snapshot, archivierte Namen und Dateischreiben gehärtet. | SQL isoliert mit Node/SQLite geprüft; Android-Export und Tests ausstehend. |
 | 30.11.2026 09:13 CET (`a44f761`) | Manuelle Erstellung protokolliert und Store-Validierung verstärkt. | CREATE mit Begründung transaktional; Korrektur und Nachtrag prüfen Referenzen und Intervalle. Testquellen ungestartet; vollständiges Vorher-/Nachher-Journal und Oberfläche fehlen. |
-| 30.11.2026; Uhrzeit und Commit siehe `git log` | ViewModel-Aktionen und UI-Lesestand gehärtet. | Serialisierte Operationen, gemeinsamer Datenbank-Snapshot und Erhalt von Meldungen; Coroutine-Testquellen ergänzt, nicht ausgeführt. |
+| 30.11.2026 09:15 CET (`f0324aa`) | ViewModel-Aktionen und UI-Lesestand gehärtet. | Serialisierte Operationen, gemeinsamer Datenbank-Snapshot und Erhalt von Meldungen; Coroutine-Testquellen ergänzt, nicht ausgeführt. |
 
 Der eigene Hash eines Dokumentationscommits kann nicht Bestandteil dieses
 Commits sein; er wird im nächsten Statusupdate nachgetragen oder ist mit

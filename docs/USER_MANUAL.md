@@ -15,8 +15,9 @@ oder ausgeführt. Bluetooth, Würfel, Musik und Smart Home sind nicht implementi
 4. Bei Wechsel beendet die App den bisherigen Eintrag und beginnt den neuen
    Eintrag am selben Übergangszeitpunkt.
 5. Einen laufenden Eintrag kann der Nutzer stoppen.
-6. Aktive Einträge werden derzeit allgemein mit einer Prüfmeldung angezeigt;
-   eine vollständige Wiederherstellung und Entscheidungsmöglichkeit fehlen.
+6. Nach einem Prozessneustart oder bei einer erkannten Uhrabweichung erhält der
+   aktive Eintrag eine Prüfmeldung; eine vollständige Wiederherstellung und
+   Entscheidungsmöglichkeit fehlen.
 
 ## Datenspeicherung
 
