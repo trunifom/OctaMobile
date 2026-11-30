@@ -160,5 +160,7 @@ class TimeTrackingViewModelTest {
         ): TimeEntry = error("Unexpected call")
         override fun deleteEntry(id: Long, reason: String, changedAtEpochMs: Long): Unit = error("Unexpected call")
         override fun listEntryChanges(entryId: Long): List<EntryChange> = error("Unexpected call")
+        override fun listEntryChangesPage(beforeChangeId: Long?, limit: Int): List<EntryChange> =
+            error("Unexpected call")
     }
 }

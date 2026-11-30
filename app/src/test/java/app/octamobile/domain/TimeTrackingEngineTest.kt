@@ -529,5 +529,6 @@ class TimeTrackingEngineTest {
         }
 
         override fun listEntryChanges(entryId: Long): List<EntryChange> = emptyList()
+        override fun listEntryChangesPage(beforeChangeId: Long?, limit: Int): List<EntryChange> = emptyList()
     }
 }

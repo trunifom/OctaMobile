@@ -63,6 +63,14 @@ bleibt der Nachweis erhalten. Ungültige Snapshot-Daten werden mit
 `OM-TIME-DB-020` abgelehnt; gleiche Änderungszeitpunkte werden nach Journal-ID
 absteigend sortiert.
 
+Für eine spätere Journal-Oberfläche bietet der Store zusätzlich einen
+eintragsübergreifenden, auf 1–100 Vermerke begrenzten Seitenzugriff.
+Die Reihenfolge ist die Journal-ID absteigend, nicht die veränderliche Wanduhr;
+als Cursor dient die letzte ID der vorherigen Seite. Auch Nachweise gelöschter
+Einträge sind so auffindbar. Neue Vermerke erscheinen beim erneuten Laden der
+ersten Seite; die Seiten bilden zusammen keinen langlebigen SQLite-Snapshot.
+Eine Journal-Oberfläche und Suche/Filter sind weiterhin nicht implementiert.
+
 Manuelle Erstellung schreibt den Eintrag und einen `CREATE`-Journalvermerk
 mit Begründung in derselben Transaktion. Korrektur und Löschung schreiben ihren
 Vermerk ebenfalls transaktional. Scheitert der Journal-Eintrag, wird die

@@ -191,6 +191,42 @@ class OctaDatabaseTransactionTest {
     }
 
     @Test
+    fun journalPagesIncludeDeletedEntriesAndDoNotRepeatWhenNewChangesArrive() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000),
+            "Nachtrag",
+            3000,
+        )
+        store.correctEntry(entry.id, activity, null, 1100, 2100, "Korrektur", 4000)
+        store.deleteEntry(entry.id, "Löschung", 2500)
+
+        val first = store.listEntryChangesPage(null, 2)
+        assertEquals(listOf("DELETE", "CORRECT"), first.map { it.changeType })
+        assertEquals(entry.id, first.first().entryId)
+        assertEquals(0, store.listEntries().size)
+
+        val newer = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 5000, endEpochMs = 6000),
+            "Weiterer Eintrag",
+            7000,
+        )
+        val second = store.listEntryChangesPage(first.last().id, 2)
+        assertEquals(listOf("CREATE"), second.map { it.changeType })
+        assertEquals(entry.id, second.single().entryId)
+        assertEquals(0, store.listEntryChangesPage(second.last().id, 2).size)
+        assertEquals(newer.id, store.listEntryChangesPage(null, 1).single().entryId)
+    }
+
+    @Test
+    fun journalPagesRejectInvalidLimitsAndCursors() {
+        assertThrows(InvalidInputException::class.java) { store.listEntryChangesPage(null, 0) }
+        assertThrows(InvalidInputException::class.java) { store.listEntryChangesPage(null, 101) }
+        assertThrows(InvalidInputException::class.java) { store.listEntryChangesPage(0, 1) }
+        assertEquals(0, store.listEntryChangesPage(null, 100).size)
+    }
+
+    @Test
     fun missingReferencesAndInvalidManualDataAreRejectedAtStoreBoundary() {
         val activity = store.insertActivity(Activity(name = "A"))
         val entry = TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000)

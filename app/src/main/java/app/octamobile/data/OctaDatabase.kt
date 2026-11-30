@@ -443,11 +443,30 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         }
     }
 
-    override fun listEntryChanges(entryId: Long): List<EntryChange> =
-        readableDatabase.rawQuery(
-            "SELECT * FROM entry_changes WHERE entry_id=? ORDER BY changed_at_epoch_ms DESC, id DESC",
-            arrayOf(entryId.toString()),
-        ).use { cursor ->
+    override fun listEntryChanges(entryId: Long): List<EntryChange> = readEntryChanges(
+        "SELECT * FROM entry_changes WHERE entry_id=? ORDER BY changed_at_epoch_ms DESC, id DESC",
+        arrayOf(entryId.toString()),
+    )
+
+    override fun listEntryChangesPage(beforeChangeId: Long?, limit: Int): List<EntryChange> {
+        if (limit !in 1..100 || (beforeChangeId != null && beforeChangeId <= 0)) {
+            throw InvalidInputException("Ungültige Seitengröße oder Journalposition.")
+        }
+        return if (beforeChangeId == null) {
+            readEntryChanges(
+                "SELECT * FROM entry_changes ORDER BY id DESC LIMIT ?",
+                arrayOf(limit.toString()),
+            )
+        } else {
+            readEntryChanges(
+                "SELECT * FROM entry_changes WHERE id<? ORDER BY id DESC LIMIT ?",
+                arrayOf(beforeChangeId.toString(), limit.toString()),
+            )
+        }
+    }
+
+    private fun readEntryChanges(sql: String, args: Array<String>): List<EntryChange> =
+        readableDatabase.rawQuery(sql, args).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     val entryIdValue = cursor.getLong(cursor.getColumnIndexOrThrow("entry_id"))

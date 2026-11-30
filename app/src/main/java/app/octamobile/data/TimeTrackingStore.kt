@@ -44,4 +44,5 @@ interface TimeTrackingStore {
     ): TimeEntry
     fun deleteEntry(id: Long, reason: String, changedAtEpochMs: Long)
     fun listEntryChanges(entryId: Long): List<EntryChange>
+    fun listEntryChangesPage(beforeChangeId: Long?, limit: Int): List<EntryChange>
 }

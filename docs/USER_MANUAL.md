@@ -31,6 +31,8 @@ Stand. Bei älteren Vermerken fehlen diese Angaben teilweise und werden nicht
 erfunden. Eine Oberfläche für Nachträge und eine vollständige Änderungshistorie
 sind noch nicht verfügbar oder geprüft. Die erforderliche Datenbankmigration
 wurde noch nicht auf Android getestet.
+Der technische Journalzugriff berücksichtigt auch gelöschte Einträge; eine
+Anzeige dafür steht noch nicht zur Verfügung.
 
 ## Uhrzeit und Unsicherheit
 
