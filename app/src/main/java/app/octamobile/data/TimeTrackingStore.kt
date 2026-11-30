@@ -5,6 +5,8 @@ import app.octamobile.domain.EntryChange
 import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
 
+data class ActiveSwitchResult(val entry: TimeEntry, val created: Boolean)
+
 interface TimeTrackingStore {
     fun insertActivity(activity: Activity): Long
     fun insertProject(project: Project): Long
@@ -19,8 +21,9 @@ interface TimeTrackingStore {
         projectId: Long?,
         wallNow: Long,
         monoNow: Long,
-    ): TimeEntry
-    fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry?
+        trustedActiveId: Long?,
+    ): ActiveSwitchResult
+    fun stopActiveEntry(wallNow: Long, monoNow: Long, trustedActiveId: Long?): TimeEntry?
     fun archiveActivity(id: Long)
     fun archiveProject(id: Long)
     fun insertEntry(entry: TimeEntry): TimeEntry

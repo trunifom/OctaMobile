@@ -12,6 +12,15 @@ import java.time.ZonedDateTime
 
 class TimeRulesTest {
     @Test
+    fun elapsedUsesMonotonicTimeAndRejectsContradictoryOrMissingClocks() {
+        val entry = TimeEntry(activityId = 1, projectId = null, startEpochMs = 100_000, startMonoMs = 5_000)
+        assertEquals(2_000L, TimeRules.elapsedIfReliable(entry, 102_000, 7_000))
+        assertNull(TimeRules.elapsedIfReliable(entry, 120_000, 7_000))
+        assertNull(TimeRules.elapsedIfReliable(entry, 102_000, 4_000))
+        assertNull(TimeRules.elapsedIfReliable(entry.copy(startMonoMs = null), 102_000, 7_000))
+        assertNull(TimeRules.elapsedIfReliable(entry.copy(uncertain = true), 102_000, 7_000))
+    }
+    @Test
     fun names_reject_empty_long_and_accept_trimmed() {
         assertNotNull(TimeRules.validateName(""))
         assertNotNull(TimeRules.validateName(" ".repeat(3)))

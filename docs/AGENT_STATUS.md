@@ -22,6 +22,8 @@ beschreiben Codeänderungen, keine Abnahme.
 | 29.11.2026 22:10 CET | `49f359d`; neue Änderungen uncommitted | P1 CSV-Android-Export | begonnen, nicht verifiziert | Storage-Acess-Framework-Dateiauswahl, UTF-8/BOM-Ausgabe, Exportwarnung und Erfolgs-/Fehlerstatus ergänzt. Kein Build, kein Testlauf, kein Gerätetest. |
 | 29.11.2026 22:12 CET | `a5b0e79` | P1 CSV-Android-Export | commit erstellt, nicht Android-verifiziert | SAF-Export, Bestätigungswarnung, UTF-8/BOM und sichtbare Exportfehler committed. Kein Build, kein Testlauf, kein Gerätetest. |
 | 30.11.2026 07:42 CET | `1ae8e1b` | P1-Datenbanksicherheit | commit erstellt, nicht Android-verifiziert | Version-2-Migration für aktive Einträge, transaktionale Idempotenz und Stopp; SQLite-Index und Rollback isoliert mit Node/SQLite geprüft. Android-Instrumentierungstests hinzugefügt, nicht ausgeführt; Gradle-Aufruf scheiterte mangels Java vor Beginn der Tasks. |
+| 30.11.2026 07:49 CET | `7d64753` | P1-Transaktionen | commit erstellt, nicht Android-verifiziert | Überschneidungs- und Archivprüfungen in Transaktionen; Android-Tests für Parallelität und Rollback ergänzt, nicht ausgeführt. |
+| 30.11.2026 | Basis `7d64753`; Commit siehe `git log` | P1-Uhr und Wiederherstellung | entwickelt, nicht Android-verifiziert | Monotone Anzeige für im Prozess gestartete Einträge; bei Prozessneustart oder Uhrabweichung keine verlässliche Dauer und beim Schließen unsicher. Tests hinzugefügt, nicht ausgeführt. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach

@@ -50,6 +50,15 @@ interface Clock {
 }
 
 object TimeRules {
+    fun elapsedIfReliable(entry: TimeEntry, wallNow: Long, monoNow: Long): Long? {
+        val startMono = entry.startMonoMs ?: return null
+        if (entry.uncertain || entry.endEpochMs != null || monoNow < startMono || wallNow < entry.startEpochMs) {
+            return null
+        }
+        val elapsed = monoNow - startMono
+        return if (isClockJump(wallNow - entry.startEpochMs, elapsed)) null else elapsed
+    }
+
     fun escapeCsvCell(value: String): String {
         val trimmed = value.trim()
         val safe = if (trimmed.isNotEmpty() &&

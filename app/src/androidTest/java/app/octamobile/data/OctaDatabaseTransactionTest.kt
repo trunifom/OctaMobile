@@ -41,7 +41,7 @@ class OctaDatabaseTransactionTest {
                 executor.submit<Long> {
                     ready.countDown()
                     check(start.await(5, TimeUnit.SECONDS))
-                    store.switchActiveEntry(activity, null, 1000, 1000).id
+                    store.switchActiveEntry(activity, null, 1000, 1000, null).entry.id
                 }
             }
             check(ready.await(5, TimeUnit.SECONDS))
@@ -58,13 +58,13 @@ class OctaDatabaseTransactionTest {
     fun failureInNewEntryInsertionRollsBackClosingPreviousEntry() {
         val first = store.insertActivity(Activity(name = "A"))
         val second = store.insertActivity(Activity(name = "B"))
-        val active = store.switchActiveEntry(first, null, 1000, 1000)
+        val active = store.switchActiveEntry(first, null, 1000, 1000, null).entry
         store.writableDatabase.execSQL(
             "CREATE TRIGGER reject_new BEFORE INSERT ON time_entries BEGIN SELECT RAISE(ABORT, 'test'); END",
         )
 
         assertThrows(IllegalStateException::class.java) {
-            store.switchActiveEntry(second, null, 2000, 2000)
+            store.switchActiveEntry(second, null, 2000, 2000, active.id)
         }
         assertEquals(active.id, store.getActiveEntry()?.id)
         assertNull(store.getActiveEntry()?.endEpochMs)
@@ -85,7 +85,7 @@ class OctaDatabaseTransactionTest {
     @Test
     fun archivingActiveActivityIsRejectedInTransaction() {
         val activity = store.insertActivity(Activity(name = "A"))
-        store.switchActiveEntry(activity, null, 1000, 1000)
+        store.switchActiveEntry(activity, null, 1000, 1000, null)
 
         assertThrows(InvalidInputException::class.java) { store.archiveActivity(activity) }
         assertEquals(false, store.getActivity(activity)?.archived)

@@ -6,6 +6,9 @@ class TimeTrackingEngine(
     private val store: TimeTrackingStore,
     private val clock: Clock,
 ) {
+    @Volatile
+    private var trustedActiveId: Long? = null
+
     fun createActivity(name: String, projectId: Long?): Long {
         TimeRules.validateName(name)?.let { throw InvalidInputException(it) }
         val project = projectId?.let(store::getProject)
@@ -20,6 +23,7 @@ class TimeTrackingEngine(
         return store.insertProject(Project(name = name.trim()))
     }
 
+    @Synchronized
     fun switchTo(activityId: Long): TimeEntry {
         val activity = store.getActivity(activityId)
             ?: throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
@@ -29,24 +33,36 @@ class TimeTrackingEngine(
 
         val wallNow = clock.wallEpochMillis()
         val monoNow = clock.monotonicElapsedMillis()
-        return store.switchActiveEntry(
+        val result = store.switchActiveEntry(
             activityId = activityId,
             projectId = activity.projectId,
             wallNow = wallNow,
             monoNow = monoNow,
+            trustedActiveId = trustedActiveId,
         )
+        if (result.created) trustedActiveId = result.entry.id
+        return result.entry
     }
 
+    @Synchronized
     fun stop(): TimeEntry? {
         val wallNow = clock.wallEpochMillis()
         val monoNow = clock.monotonicElapsedMillis()
-        return store.stopActiveEntry(wallNow, monoNow)
+        val stopped = store.stopActiveEntry(wallNow, monoNow, trustedActiveId)
+        trustedActiveId = null
+        return stopped
     }
 
     fun activeEntry(): TimeEntry? = store.getActiveEntry()
     fun activities(): List<Activity> = store.listActivities()
     fun projects(): List<Project> = store.listProjects()
     fun entries(): List<TimeEntry> = store.listEntries()
+
+    @Synchronized
+    fun distrustActive(entryId: Long) {
+        if (trustedActiveId == entryId) trustedActiveId = null
+    }
+
     fun archiveActivity(id: Long) {
         val activity = store.getActivity(id)
             ?: throw InvalidInputException("Die Tätigkeit existiert nicht.")
@@ -187,9 +203,12 @@ class TimeTrackingEngine(
             )
         }
     }
-    fun recoveryStatus(): ActiveRecoveryStatus {
-        val active = store.getActiveEntry() ?: return ActiveRecoveryStatus.None
-        return ActiveRecoveryStatus.RequiresReview(active)
+    fun recoveryStatus(active: TimeEntry? = store.getActiveEntry()): ActiveRecoveryStatus {
+        active ?: return ActiveRecoveryStatus.None
+        val trustworthy = active.id == trustedActiveId &&
+            TimeRules.elapsedIfReliable(active, clock.wallEpochMillis(), clock.monotonicElapsedMillis()) != null
+        return if (trustworthy) ActiveRecoveryStatus.Recovered(active)
+        else ActiveRecoveryStatus.RequiresReview(active)
     }
 }
 

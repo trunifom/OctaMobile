@@ -69,10 +69,16 @@ Schreibtransaktion. Das Archivieren prüft dort erneut auf einen aktiven Eintrag
 Android-Integrationstests für Parallelität, Rollback und Überschneidungen sind
 vorhanden, aber noch nicht ausgeführt.
 
-Offen: Eine bootübergreifend sichere Uhr- und Wiederherstellungslogik,
+Im selben Prozess gestartete Einträge können eine monotone Laufzeit anzeigen,
+solange Wanduhr und monotone Uhr nicht widersprechen. Neu geladene aktive
+Einträge gelten als prüfbedürftig; sie erhalten beim Stoppen oder Wechseln den
+Unsicherheitsmarker. Bei erkannten Uhrabweichungen blendet die UI die Dauer
+aus. Eine Änderung, die zwischen zwei Prüfungen zurückgenommen wird, kann
+unentdeckt bleiben.
+
+Offen: Eine vollständige Wiederherstellungs-/Korrekturoberfläche,
 vollständige Eingabevalidierung direkt an allen Store-Grenzen, ein vollständiges
-Änderungsjournal und Synchronisierung der übrigen Operationen. Die UI berechnet die laufende
-Dauer derzeit aus der Wanduhr. Der CSV-Export liest nur nicht archivierte
+Änderungsjournal und Synchronisierung der übrigen Operationen. Der CSV-Export liest nur nicht archivierte
 Namen und ist bei Activity-Neustart und Schreibfehlern nicht robust. Daher ist
 die App derzeit nicht für echte Zeitdaten geeignet.
 

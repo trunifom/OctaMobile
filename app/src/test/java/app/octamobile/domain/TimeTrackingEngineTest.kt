@@ -1,6 +1,7 @@
 package app.octamobile.domain
 
 import app.octamobile.data.TimeTrackingStore
+import app.octamobile.data.ActiveSwitchResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -221,13 +222,44 @@ class TimeTrackingEngineTest {
     }
 
     @Test
-    fun active_entry_is_always_shown_for_restart_review() {
+    fun active_entry_requires_review_after_engine_recreation() {
         val store = FakeStore()
         val clock = FakeClock(wall = 50_000, mono = 50_000)
         val engine = TimeTrackingEngine(store, clock)
         val activity = engine.createActivity("Entwicklung", null)
         engine.switchTo(activity)
 
+        val restartedEngine = TimeTrackingEngine(store, clock)
+        assertTrue(restartedEngine.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
+        clock.wall += 1_000
+        clock.mono += 1_000
+        assertTrue(restartedEngine.stop()!!.uncertain)
+    }
+
+    @Test
+    fun duplicate_start_after_recreation_does_not_make_entry_trustworthy() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 50_000, mono = 10_000)
+        val original = TimeTrackingEngine(store, clock)
+        val activity = original.createActivity("A", null)
+        original.switchTo(activity)
+
+        val restarted = TimeTrackingEngine(store, clock)
+        restarted.switchTo(activity)
+        assertTrue(restarted.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
+        assertEquals(1, store.entriesCreated)
+    }
+
+    @Test
+    fun newly_started_entry_has_reliable_status_until_wall_clock_changes() {
+        val clock = FakeClock(wall = 50_000, mono = 10_000)
+        val engine = TimeTrackingEngine(FakeStore(), clock)
+        val activity = engine.createActivity("A", null)
+        engine.switchTo(activity)
+        assertTrue(engine.recoveryStatus() is ActiveRecoveryStatus.Recovered)
+
+        clock.wall += 60_000
+        clock.mono += 1_000
         assertTrue(engine.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
     }
 
@@ -357,15 +389,18 @@ class TimeTrackingEngineTest {
             projectId: Long?,
             wallNow: Long,
             monoNow: Long,
-        ): TimeEntry {
+            trustedActiveId: Long?,
+        ): ActiveSwitchResult {
             val active = getActiveEntry()
             if (active != null) {
-                if (active.activityId == activityId && active.projectId == projectId) return active
+                if (active.activityId == activityId && active.projectId == projectId) {
+                    return ActiveSwitchResult(active, false)
+                }
                 if (wallNow <= active.startEpochMs) throw InvalidInputException("Ungültiger Zeitpunkt")
                 closedEntries++
                 previousEnd = wallNow
                 entries[entries.indexOf(active)] =
-                    active.copy(endEpochMs = wallNow)
+                    active.copy(endEpochMs = wallNow, uncertain = active.id != trustedActiveId)
             }
             val next = TimeEntry(
                 id = nextId++,
@@ -376,14 +411,14 @@ class TimeTrackingEngineTest {
             )
             entriesCreated++
             entries.add(next)
-            return next
+            return ActiveSwitchResult(next, true)
         }
 
-        override fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry? {
+        override fun stopActiveEntry(wallNow: Long, monoNow: Long, trustedActiveId: Long?): TimeEntry? {
             val active = getActiveEntry() ?: return null
             if (wallNow <= active.startEpochMs) throw InvalidInputException("Ungültiger Zeitpunkt")
             val startMono = active.startMonoMs
-            val uncertain = active.uncertain || startMono == null || monoNow < startMono ||
+            val uncertain = active.uncertain || active.id != trustedActiveId || startMono == null || monoNow < startMono ||
                 TimeRules.isClockJump(wallNow - active.startEpochMs, monoNow - startMono)
             val stopped = active.copy(endEpochMs = wallNow, uncertain = uncertain)
             entries[entries.indexOf(active)] = stopped

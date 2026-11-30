@@ -189,7 +189,8 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         projectId: Long?,
         wallNow: Long,
         monoNow: Long,
-    ): TimeEntry = writableDatabase.runInTransaction {
+        trustedActiveId: Long?,
+    ): ActiveSwitchResult = writableDatabase.runInTransaction {
         val active = getActiveEntry()
         val currentActivity = getActivity(activityId)
             ?: throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
@@ -198,11 +199,11 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         }
         if (active != null) {
             if (active.activityId == activityId && active.projectId == projectId) {
-                return@runInTransaction active
+                return@runInTransaction ActiveSwitchResult(active, false)
             }
             requireValidEnd(active, wallNow)
             val startMono = active.startMonoMs
-            val uncertain = active.uncertain || startMono == null ||
+            val uncertain = active.uncertain || active.id != trustedActiveId || startMono == null ||
                 monoNow < startMono ||
                 app.octamobile.domain.TimeRules.isClockJump(
                     wallElapsedMs = wallNow - active.startEpochMs,
@@ -236,22 +237,25 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         }
         val id = insert("time_entries", null, values)
         if (id < 1) throw IllegalStateException("OM-TIME-DB-003: Zeiteintrag konnte nicht gespeichert werden.")
-        TimeEntry(
-            id = id,
-            activityId = activityId,
-            projectId = projectId,
-            startEpochMs = wallNow,
-            startMonoMs = monoNow,
+        ActiveSwitchResult(
+            entry = TimeEntry(
+                id = id,
+                activityId = activityId,
+                projectId = projectId,
+                startEpochMs = wallNow,
+                startMonoMs = monoNow,
+            ),
+            created = true,
         )
     }
 
-    override fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry? =
+    override fun stopActiveEntry(wallNow: Long, monoNow: Long, trustedActiveId: Long?): TimeEntry? =
         writableDatabase.runInTransaction {
             val active = getActiveEntry()
                 ?: return@runInTransaction null
             requireValidEnd(active, wallNow)
             val startMono = active.startMonoMs
-            val uncertain = active.uncertain || startMono == null ||
+            val uncertain = active.uncertain || active.id != trustedActiveId || startMono == null ||
                 monoNow < startMono ||
                 TimeRules.isClockJump(wallNow - active.startEpochMs, monoNow - startMono)
             val values = ContentValues().apply {

@@ -29,9 +29,10 @@ Sicherung und ein Import werden in einer späteren P1/P4-Erweiterung umgesetzt.
 Start- und Endpunkte werden als UTC-Zeitstempel gespeichert. Die Anzeige erfolgt
 in der lokalen Gerätezeitzone. Wird beim Stoppen oder Wechseln eine starke Abweichung zwischen
 Wanduhr und monotoner Gerätedauer erkannt, wird der Eintrag als unsicher
-gekennzeichnet. Die laufende Anzeige verwendet derzeit dennoch die Wanduhr
-und ist bei Änderungen nicht zuverlässig. Ein Geräteneustart kann nicht in
-allen Fällen erkannt werden.
+gekennzeichnet. Die laufende Dauer wird bei einem im aktuellen Prozess
+gestarteten Eintrag mit der monotonen Uhr angezeigt. Bei widersprüchlicher
+Uhr oder nach Prozessneustart wird keine verlässliche Dauer angezeigt.
+Eine zwischen zwei Prüfungen zurückgenommene Uhränderung kann unentdeckt bleiben.
 
 Nach einem Prozess- oder Geräte-Neustart kann ein laufender Eintrag eine
 Wiederherstellungsprüfung erfordern. Bis dahin kann die App ihn nicht als

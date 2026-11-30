@@ -92,12 +92,13 @@ class TimeTrackingViewModel(
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val active = engine.activeEntry()
                 val next = TimeTrackingUiState(
                     activities = engine.activities(),
                     projects = engine.projects(),
                     entries = engine.entries(),
-                    activeEntry = engine.activeEntry(),
-                    recoveryStatus = engine.recoveryStatus(),
+                    activeEntry = active,
+                    recoveryStatus = engine.recoveryStatus(active),
                 )
                 withContext(Dispatchers.Main) { _state.value = next }
             } catch (error: Exception) {
@@ -212,6 +213,18 @@ class TimeTrackingViewModel(
     }
 
     fun wallTime(): Long = clock.wallEpochMillis()
+    fun monotonicTime(): Long = clock.monotonicElapsedMillis()
+
+    fun checkActiveClock(wallNow: Long, monoNow: Long) {
+        val current = _state.value
+        val active = current.activeEntry ?: return
+        if (current.recoveryStatus is ActiveRecoveryStatus.Recovered &&
+            TimeRules.elapsedIfReliable(active, wallNow, monoNow) == null
+        ) {
+            engine.distrustActive(active.id)
+            _state.value = current.copy(recoveryStatus = ActiveRecoveryStatus.RequiresReview(active))
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -312,10 +325,13 @@ private fun StartScreen(
     var showProjectDialog by remember { mutableStateOf(false) }
     var showExportWarning by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(viewModel.wallTime()) }
+    var monotonicNow by remember { mutableStateOf(viewModel.monotonicTime()) }
 
     LaunchedEffect(state.activeEntry?.id) {
         while (state.activeEntry != null) {
             now = viewModel.wallTime()
+            monotonicNow = viewModel.monotonicTime()
+            viewModel.checkActiveClock(now, monotonicNow)
             delay(1000)
         }
     }
@@ -338,6 +354,7 @@ private fun StartScreen(
             state.activities,
             state.recoveryStatus,
             now,
+            monotonicNow,
         ) { viewModel.stop() }
 
         Row(
@@ -478,6 +495,7 @@ private fun ActiveEntryCard(
     activities: List<Activity>,
     recoveryStatus: ActiveRecoveryStatus,
     now: Long,
+    monotonicNow: Long,
     onStop: () -> Unit,
 ) {
     val activeName = entry?.let { active ->
@@ -491,8 +509,16 @@ private fun ActiveEntryCard(
             style = MaterialTheme.typography.titleMedium,
         )
         if (entry != null) {
-            val duration = (now - entry.startEpochMs).coerceAtLeast(0)
-            Text("Dauer: ${formatDuration(duration)}")
+            val duration = if (recoveryStatus is ActiveRecoveryStatus.Recovered &&
+                recoveryStatus.entry.id == entry.id
+            ) {
+                TimeRules.elapsedIfReliable(entry, now, monotonicNow)
+            } else null
+            if (duration != null) {
+                Text("Dauer: ${formatDuration(duration)}")
+            } else {
+                Text("Dauer nicht verlässlich verfügbar; Eintrag bitte prüfen.")
+            }
             Text("Beginn: ${formatInstant(entry.startEpochMs)}")
             if (entry.uncertain) {
                 Text("Uhrzeitänderung erkannt – Dauer bitte prüfen.")
@@ -551,7 +577,9 @@ private fun EntryRow(entry: TimeEntry, activityName: String) {
         entry.uncertain -> "beendet, unsicher"
         else -> "beendet"
     }
-    val duration = end?.minus(entry.startEpochMs)?.coerceAtLeast(0)
+    val duration = if (!entry.uncertain && end != null && end >= entry.startEpochMs) {
+        end - entry.startEpochMs
+    } else null
     Column(modifier = Modifier.fillMaxWidth()) {
         Text("$activityName – $status")
         Text(
