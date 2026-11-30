@@ -43,6 +43,11 @@ Nach einem Prozess- oder Geräte-Neustart kann ein laufender Eintrag eine
 Wiederherstellungsprüfung erfordern. Bis dahin kann die App ihn nicht als
 vollständig sicher bestätigen.
 
+Die experimentelle Oberfläche verarbeitet ihre Aktionen nacheinander und
+aktualisiert die angezeigten Daten aus einem gemeinsamen Datenbankstand.
+Fehler- und Exportmeldungen sollen bei einer Aktualisierung sichtbar bleiben.
+Dieses Verhalten ist noch nicht auf Android geprüft.
+
 ## Fehler
 
 Fehler werden in der Oberfläche verständlich angezeigt. Die App zeigt keine

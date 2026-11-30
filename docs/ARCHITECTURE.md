@@ -130,9 +130,17 @@ Ein vollständiger Katalog befindet sich in `docs/ERROR_HANDLING.md`.
 
 ## Threads
 
-Das ViewModel führt Datenbankzugriffe und CSV-Dateischreiben grundsätzlich auf
-`Dispatchers.IO` aus. Zustand und Fehler konkurrierender Aktualisierungen sind
-noch nicht ausreichend abgesichert.
+Das ViewModel reiht seine Lese- und Änderungsoperationen über einen Coroutine-
+Mutex ein und führt Datenbankarbeit außerhalb des UI-Threads aus. Nach einer
+Aktion liest es Tätigkeiten, Projekte und Einträge aus einem transaktionalen
+Snapshot; der aktive Eintrag stammt aus derselben Liste. Mehrere aktive Einträge
+erzeugen einen sichtbaren Fehler statt eines willkürlichen Ergebnisses.
+Vorhandene Fehler- und Exportmeldungen bleiben bei Aktualisierungen erhalten.
+Der Export läuft getrennt und verwendet einen eigenen Datenbank-Snapshot.
+Diese Koordination gilt nur für das ViewModel; externe Store-Aufrufer und
+Prozessende benötigen weiterhin die Datenbankinvarianten. Der Clock-Check
+kann auf die Engine-Synchronisation warten. Coroutine- und Android-Tests sind
+noch nicht ausgeführt.
 
 ## Noch nicht implementiert
 

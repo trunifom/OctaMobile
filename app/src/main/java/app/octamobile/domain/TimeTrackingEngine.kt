@@ -58,6 +58,7 @@ class TimeTrackingEngine(
     fun activities(): List<Activity> = store.listActivities()
     fun projects(): List<Project> = store.listProjects()
     fun entries(): List<TimeEntry> = store.listEntries()
+    fun trackingSnapshot(): ExportSnapshot = store.exportSnapshot()
     fun exportSnapshot(): ExportSnapshot {
         val snapshot = store.exportSnapshot()
         return snapshot.copy(entries = snapshot.entries.map { entry ->

@@ -53,12 +53,16 @@ import app.octamobile.domain.InvalidInputException
 import app.octamobile.domain.OctaTimeException
 import app.octamobile.ui.theme.OctaMobileTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -86,89 +90,59 @@ class AndroidClock : Clock {
 class TimeTrackingViewModel(
     private val engine: TimeTrackingEngine,
     private val clock: Clock,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(TimeTrackingUiState())
     val state: StateFlow<TimeTrackingUiState> = _state.asStateFlow()
+    private val operationMutex = Mutex()
 
     init {
         refresh()
     }
 
-    fun refresh() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val active = engine.activeEntry()
-                val next = TimeTrackingUiState(
-                    activities = engine.activities(),
-                    projects = engine.projects(),
-                    entries = engine.entries(),
-                    activeEntry = active,
-                    recoveryStatus = engine.recoveryStatus(active),
-                )
-                withContext(Dispatchers.Main) {
-                    _state.value = next.copy(
-                        exportStatus = _state.value.exportStatus,
-                        exportInProgress = _state.value.exportInProgress,
+    fun refresh() = runOperation { }
+    fun addProject(name: String) = runOperation { engine.createProject(name) }
+    fun addActivity(name: String, projectId: Long?) = runOperation { engine.createActivity(name, projectId) }
+    fun switchTo(activityId: Long) = runOperation { engine.switchTo(activityId) }
+    fun stop() = runOperation { engine.stop() }
+    fun archiveActivity(activityId: Long) = runOperation { engine.archiveActivity(activityId) }
+    fun archiveProject(projectId: Long) = runOperation { engine.archiveProject(projectId) }
+
+    private fun runOperation(operation: () -> Unit) {
+        viewModelScope.launch {
+            operationMutex.withLock {
+                try {
+                    val next = withContext(ioDispatcher) {
+                        operation()
+                        val snapshot = engine.trackingSnapshot()
+                        val activeEntries = snapshot.entries.filter { it.endEpochMs == null }
+                        if (activeEntries.size > 1) {
+                            throw OctaTimeException("OM-TIME-DB-002", "Mehrere aktive Zeiteinträge gefunden.")
+                        }
+                        TimeTrackingUiState(
+                            activities = snapshot.activities.filterNot { it.archived }.sortedBy { it.name },
+                            projects = snapshot.projects.filterNot { it.archived }.sortedBy { it.name },
+                            entries = snapshot.entries,
+                            activeEntry = activeEntries.singleOrNull(),
+                        )
+                    }
+                    _state.value = _state.value.copy(
+                        activities = next.activities,
+                        projects = next.projects,
+                        entries = next.entries,
+                        activeEntry = next.activeEntry,
+                        recoveryStatus = engine.recoveryStatus(next.activeEntry),
                     )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: SQLiteException) {
+                    showError(error)
+                } catch (error: IllegalStateException) {
+                    showError(error)
+                } catch (error: IllegalArgumentException) {
+                    showError(error)
                 }
-            } catch (error: Exception) {
-                showError(error)
             }
-        }
-    }
-
-    fun addProject(name: String) = viewModelScope.launch(Dispatchers.IO) {
-        try {
-            engine.createProject(name)
-            refresh()
-        } catch (error: Exception) {
-            showError(error)
-        }
-    }
-
-    fun addActivity(name: String, projectId: Long?) =
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                engine.createActivity(name, projectId)
-                refresh()
-            } catch (error: Exception) {
-                showError(error)
-            }
-        }
-
-    fun switchTo(activityId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        try {
-            engine.switchTo(activityId)
-            refresh()
-        } catch (error: Exception) {
-            showError(error)
-        }
-    }
-
-    fun stop() = viewModelScope.launch(Dispatchers.IO) {
-        try {
-            engine.stop()
-            refresh()
-        } catch (error: Exception) {
-            showError(error)
-        }
-    }
-
-    fun archiveActivity(activityId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        try {
-            engine.archiveActivity(activityId)
-            refresh()
-        } catch (error: Exception) {
-            showError(error)
-        }
-    }
-
-    fun archiveProject(projectId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        try {
-            engine.archiveProject(projectId)
-            refresh()
-        } catch (error: Exception) {
-            showError(error)
         }
     }
 
@@ -186,7 +160,7 @@ class TimeTrackingViewModel(
             return
         }
         _state.value = _state.value.copy(exportInProgress = true, exportStatus = "CSV-Export läuft …")
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             try {
                 val snapshot = engine.exportSnapshot()
                 val csv = TimeRules.csvForEntries(
@@ -248,9 +222,7 @@ class TimeTrackingViewModel(
             else ->
                 "OM-TIME-DB-006: Die lokale Datenbank konnte nicht verarbeitet werden."
         }.take(220)
-        viewModelScope.launch(Dispatchers.Main) {
-            _state.value = _state.value.copy(error = message)
-        }
+        _state.value = _state.value.copy(error = message)
     }
 
     fun wallTime(): Long = clock.wallEpochMillis()
