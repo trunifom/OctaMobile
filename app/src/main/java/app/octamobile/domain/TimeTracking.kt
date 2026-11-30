@@ -127,6 +127,22 @@ object TimeRules {
         }
     }
 
+    fun validateChangeReason(reason: String) {
+        val trimmed = reason.trim()
+        if (trimmed.length < 3) {
+            throw InvalidInputException(
+                "Für eine manuelle Änderung ist ein Begründungstext nötig.",
+                "OM-TIME-INPUT-002",
+            )
+        }
+        if (trimmed.length > 500) {
+            throw InvalidInputException(
+                "Die Begründung darf höchstens 500 Zeichen lang sein.",
+                "OM-TIME-INPUT-003",
+            )
+        }
+    }
+
     fun isClockJump(
         wallElapsedMs: Long,
         monotonicElapsedMs: Long,

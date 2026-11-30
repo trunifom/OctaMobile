@@ -55,7 +55,18 @@ Version 2 des Datenmodells enthält:
 
 `time_entries` speichert Start als UTC-Millis, optional monotone Millisekunden,
 Ende, Quelle, Unsicherheitsmarker und optionales Projekt. `entry_changes`
-bewahrt Vorher-Zustand, Änderungszeitpunkt, Typ und Begründung.
+bewahrt Änderungszeitpunkt, Typ, Begründung und bei Korrektur/Löschung die
+vorherigen Zeitgrenzen; weitere Vorher-/Nachher-Felder fehlen noch.
+
+Manuelle Erstellung schreibt den Eintrag und einen `CREATE`-Journalvermerk
+mit Begründung in derselben Transaktion. Korrektur und Löschung schreiben ihren
+Vermerk ebenfalls transaktional. Scheitert der Journal-Eintrag, wird die
+jeweilige Änderung zurückgerollt. Zeitintervall, Begründung sowie Existenz der
+referenzierten Tätigkeit und des optionalen Projekts werden bei manueller
+Erstellung und Korrektur innerhalb der Transaktion erneut geprüft. Archivierte
+Referenzen bleiben für historische Einträge zulässig. Bereits früher erstellte
+Einträge erhalten keinen nachträglich erfundenen Journalvermerk.
+Vollständige Vorher-/Nachher-Zustände, Journal-UI und Android-Tests fehlen.
 
 SQLite-Operationen für Wechsel, Stop und Korrektur laufen über Transaktionen.
 Ein partieller eindeutiger Index auf eine Konstante verhindert mehrere aktive

@@ -32,7 +32,7 @@ interface TimeTrackingStore {
     fun stopActiveEntry(wallNow: Long, monoNow: Long, trustedActiveId: Long?): TimeEntry?
     fun archiveActivity(id: Long)
     fun archiveProject(id: Long)
-    fun insertEntry(entry: TimeEntry): TimeEntry
+    fun insertEntry(entry: TimeEntry, reason: String, changedAtEpochMs: Long): TimeEntry
     fun correctEntry(
         id: Long,
         activityId: Long,

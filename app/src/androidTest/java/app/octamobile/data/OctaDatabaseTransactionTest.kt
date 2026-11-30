@@ -75,10 +75,10 @@ class OctaDatabaseTransactionTest {
     @Test
     fun overlappingManualEntryIsRejectedWithoutChangingExistingEntries() {
         val activity = store.insertActivity(Activity(name = "A"))
-        store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000))
+        store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000), "Nachtrag", 3000)
 
         assertThrows(InvalidInputException::class.java) {
-            store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1500, endEpochMs = 3000))
+            store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1500, endEpochMs = 3000), "Nachtrag", 4000)
         }
         assertEquals(1, store.listEntries().size)
     }
@@ -96,7 +96,7 @@ class OctaDatabaseTransactionTest {
     fun exportSnapshotIncludesArchivedNamesAndHistoricalEntries() {
         val project = store.insertProject(Project(name = "Altprojekt"))
         val activity = store.insertActivity(Activity(name = "Alte Tätigkeit", projectId = project))
-        store.insertEntry(TimeEntry(activityId = activity, projectId = project, startEpochMs = 1000, endEpochMs = 2000))
+        store.insertEntry(TimeEntry(activityId = activity, projectId = project, startEpochMs = 1000, endEpochMs = 2000), "Nachtrag", 3000)
         store.archiveActivity(activity)
         store.archiveProject(project)
 
@@ -108,5 +108,75 @@ class OctaDatabaseTransactionTest {
         assertEquals(true, snapshot.projects.single().archived)
         assertEquals(activity, snapshot.entries.single().activityId)
         assertEquals(project, snapshot.entries.single().projectId)
+    }
+
+    @Test
+    fun manualCreationPersistsReasonAndEntryTogether() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000),
+            "  Nachtrag  ",
+            3000,
+        )
+        val change = store.listEntryChanges(entry.id).single()
+        assertEquals("CREATE", change.changeType)
+        assertEquals("Nachtrag", change.reason)
+        assertEquals(3000L, change.changedAtEpochMs)
+        assertNull(change.previousStartEpochMs)
+        assertEquals(entry, store.listEntries().single())
+    }
+
+    @Test
+    fun missingReferencesAndInvalidManualDataAreRejectedAtStoreBoundary() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000)
+        assertThrows(InvalidInputException::class.java) { store.insertEntry(entry.copy(activityId = 999), "Grund", 3000) }
+        assertThrows(InvalidInputException::class.java) { store.insertEntry(entry.copy(projectId = 999), "Grund", 3000) }
+        assertThrows(InvalidInputException::class.java) { store.insertEntry(entry.copy(endEpochMs = 500), "Grund", 3000) }
+        assertThrows(InvalidInputException::class.java) { store.insertEntry(entry, "  ", 3000) }
+        assertEquals(0, store.listEntries().size)
+    }
+
+    @Test
+    fun journalFailureRollsBackManualCreationAndCorrection() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000),
+            "Nachtrag",
+            3000,
+        )
+        store.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_journal BEFORE INSERT ON entry_changes BEGIN SELECT RAISE(ABORT, 'test'); END",
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            store.insertEntry(entry.copy(id = 0, startEpochMs = 4000, endEpochMs = 5000), "Nachtrag", 6000)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            store.correctEntry(entry.id, activity, null, 1100, 2100, "Korrektur", 3000)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            store.deleteEntry(entry.id, "Löschung", 3000)
+        }
+        assertEquals(listOf(entry), store.listEntries())
+        assertEquals(1, store.listEntryChanges(entry.id).size)
+    }
+
+    @Test
+    fun correctionValidatesReferencesAndIntervalInsideTransaction() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000),
+            "Nachtrag",
+            3000,
+        )
+        assertThrows(InvalidInputException::class.java) {
+            store.correctEntry(entry.id, activity, 999, 1100, 2100, "Korrektur", 3000)
+        }
+        assertThrows(InvalidInputException::class.java) {
+            store.correctEntry(entry.id, activity, null, 2100, 1100, "Korrektur", 3000)
+        }
+        assertEquals(entry, store.listEntries().single())
+        assertEquals(1, store.listEntryChanges(entry.id).size)
     }
 }

@@ -360,6 +360,18 @@ class TimeTrackingEngineTest {
     }
 
     @Test
+    fun manual_creation_passes_trimmed_reason_and_one_clock_timestamp_to_store() {
+        val store = FakeStore()
+        val engine = TimeTrackingEngine(store, FakeClock(wall = 100_000, mono = 100_000))
+        val activity = engine.createActivity("A", null)
+
+        engine.createEntry(activity, null, 10_000, 20_000, "  Nachtrag  ")
+
+        assertEquals("Nachtrag", store.createdReason)
+        assertEquals(100_000L, store.createdAt)
+    }
+
+    @Test
     fun successful_delete_removes_entry_but_keeps_engine_consistent() {
         val store = FakeStore()
         val clock = FakeClock(wall = 100_000, mono = 100_000)
@@ -387,6 +399,8 @@ class TimeTrackingEngineTest {
         var closedEntries = 0
         var entriesCreated = 0
         var previousEnd: Long? = null
+        var createdReason: String? = null
+        var createdAt: Long? = null
         private var nextId = 1L
 
         override fun insertActivity(activity: Activity): Long {
@@ -475,7 +489,7 @@ class TimeTrackingEngineTest {
             if (index >= 0) projects[index] = projects[index].copy(archived = true)
         }
 
-        override fun insertEntry(entry: TimeEntry): TimeEntry {
+        override fun insertEntry(entry: TimeEntry, reason: String, changedAtEpochMs: Long): TimeEntry {
             if (entry.endEpochMs == null && getActiveEntry() != null) {
                 throw OctaTimeException(
                     "OM-TIME-DB-011",
@@ -485,6 +499,8 @@ class TimeTrackingEngineTest {
             val stored = entry.copy(id = nextId++)
             entriesCreated++
             entries.add(stored)
+            createdReason = reason
+            createdAt = changedAtEpochMs
             return stored
         }
 

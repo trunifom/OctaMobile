@@ -101,13 +101,14 @@ class TimeTrackingEngine(
     ): TimeEntry {
         val activity = store.getActivity(activityId)
             ?: throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
+        val now = clock.wallEpochMillis()
         val validation = TimeRules.validateInterval(
             startEpochMs,
             endEpochMs,
-            clock.wallEpochMillis(),
+            now,
         )
         validation?.let { throw InvalidInputException(it) }
-        validateReason(reason)
+        TimeRules.validateChangeReason(reason)
         validateNoOverlap(startEpochMs, endEpochMs)
         val entry = store.insertEntry(
             TimeEntry(
@@ -116,6 +117,8 @@ class TimeTrackingEngine(
                 startEpochMs = startEpochMs,
                 endEpochMs = endEpochMs,
             ),
+            reason.trim(),
+            now,
         )
         if (entry.id <= 0) {
             throw OctaTimeException(
@@ -150,7 +153,7 @@ class TimeTrackingEngine(
             clock.wallEpochMillis(),
         )
         validation?.let { throw InvalidInputException(it) }
-        validateReason(reason)
+        TimeRules.validateChangeReason(reason)
         validateNoOverlap(startEpochMs, endEpochMs, id)
         return store.correctEntry(
             id,
@@ -164,31 +167,13 @@ class TimeTrackingEngine(
     }
 
     fun deleteEntry(id: Long, reason: String) {
-        if (store.listEntries().none { it.id == id }) {
-            throw InvalidInputException("Der Eintrag existiert nicht.")
-        }
-        validateReason(reason)
-        val entry = store.listEntries().first { it.id == id }
+        val entry = store.listEntries().firstOrNull { it.id == id }
+            ?: throw InvalidInputException("Der Eintrag existiert nicht.")
+        TimeRules.validateChangeReason(reason)
         if (entry.endEpochMs == null) {
             throw InvalidInputException("Ein laufender Eintrag darf nicht gelöscht werden.")
         }
         store.deleteEntry(id, reason.trim(), clock.wallEpochMillis())
-    }
-
-    private fun validateReason(reason: String) {
-        val trimmed = reason.trim()
-        if (trimmed.length < 3) {
-            throw InvalidInputException(
-                "Für eine Korrektur ist ein Begründungstext nötig.",
-                "OM-TIME-INPUT-002",
-            )
-        }
-        if (trimmed.length > 500) {
-            throw InvalidInputException(
-                "Die Begründung darf höchstens 500 Zeichen lang sein.",
-                "OM-TIME-INPUT-003",
-            )
-        }
     }
 
     private fun validateNoOverlap(

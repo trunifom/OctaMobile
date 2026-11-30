@@ -331,8 +331,10 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         }
     }
 
-    override fun insertEntry(entry: TimeEntry): TimeEntry =
+    override fun insertEntry(entry: TimeEntry, reason: String, changedAtEpochMs: Long): TimeEntry =
         writableDatabase.runInTransaction {
+            TimeRules.validateChangeReason(reason)
+            validateManualEntry(entry.activityId, entry.projectId, entry.startEpochMs, entry.endEpochMs, changedAtEpochMs)
             rejectOverlap(entry.startEpochMs, entry.endEpochMs)
             val values = entryValues(entry)
             val id = insert("time_entries", null, values)
@@ -341,6 +343,7 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
                     "OM-TIME-DB-012: Manueller Eintrag konnte nicht gespeichert werden.",
                 )
             }
+            insertEntryChange(id, changedAtEpochMs, "CREATE", reason.trim(), null, null)
             entry.copy(id = id)
         }
 
@@ -358,6 +361,8 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         if (existing.endEpochMs == null || endEpochMs == null) {
             throw InvalidInputException("Laufende Einträge können nicht so korrigiert werden.")
         }
+        TimeRules.validateChangeReason(reason)
+        validateManualEntry(activityId, projectId, startEpochMs, endEpochMs, changedAtEpochMs)
         rejectOverlap(startEpochMs, endEpochMs, id)
         val corrected = existing.copy(
             activityId = activityId,
@@ -381,7 +386,7 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
             entryId = id,
             changedAtEpochMs = changedAtEpochMs,
             changeType = "CORRECT",
-            reason = reason,
+            reason = reason.trim(),
             previousStart = existing.startEpochMs,
             previousEnd = existing.endEpochMs,
         )
@@ -397,11 +402,12 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
                     "OM-TIME-DB-017: Laufender Eintrag kann nicht gelöscht werden.",
                 )
             }
+            TimeRules.validateChangeReason(reason)
             insertEntryChange(
                 entryId = id,
                 changedAtEpochMs = changedAtEpochMs,
                 changeType = "DELETE",
-                reason = reason,
+                reason = reason.trim(),
                 previousStart = existing.startEpochMs,
                 previousEnd = existing.endEpochMs,
             )
@@ -462,6 +468,24 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
 
     private fun android.database.Cursor.getIfNotNull(index: Int): Long? =
         if (isNull(index)) null else getLong(index)
+
+    private fun validateManualEntry(
+        activityId: Long,
+        projectId: Long?,
+        startEpochMs: Long,
+        endEpochMs: Long?,
+        nowEpochMs: Long,
+    ) {
+        if (getActivity(activityId) == null) {
+            throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
+        }
+        if (projectId != null && getProject(projectId) == null) {
+            throw InvalidInputException("Das gewählte Projekt existiert nicht.")
+        }
+        TimeRules.validateInterval(startEpochMs, endEpochMs, nowEpochMs)?.let {
+            throw InvalidInputException(it)
+        }
+    }
 
     private fun rejectOverlap(start: Long, end: Long?, excludedId: Long? = null) {
         if (listEntries().any {

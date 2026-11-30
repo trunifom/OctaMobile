@@ -504,6 +504,14 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 29.11.2026 22:03 CET | Android-Projektbasis für P1 ergänzt. | Material-3-/Dark-/Dynamic-Theme, deutsche Ressourcen, App-Symbol, Manifest- und Backup-Regeln sowie Archivierungsaktionen ergänzt. P1 fordert weiterhin keine Laufzeitberechtigungen an. Kein Build oder Gerätetest. |
 | 29.11.2026 22:10 CET | Android-CSV-Export begonnen. | Storage Access Framework, UTF-8/BOM-Ausgabe, Nutzerwarnung und sichtbare Exportfehler ergänzt. Kein Build, kein Unit-Testlauf oder Gerätetest. |
 | 30.11.2026 07:42 CET | P1-Datenbankinvarianten nachträglich gehärtet. | Neuer eindeutiger Index und Migration 1→2, transaktionale Behandlung von Start/Stopp, gezielte Tests ergänzt; Index und Rollback isoliert mit SQLite geprüft. Android-Build und Tests weiterhin ausstehend; reale Daten noch nicht verwenden. |
+| 30.11.2026 07:49 CET (`7d64753`) | Überlappungen und Archivierung transaktional gehärtet. | Testquellen ergänzt; Android-Ausführung ausstehend. |
+| 30.11.2026 07:52 CET (`9d9194e`) | Uhrvertrauen und Wiederherstellung konservativer behandelt. | Testquellen ergänzt; Android-Ausführung ausstehend. |
+| 30.11.2026 07:56 CET (`bd830d1`) | CSV-Snapshot, archivierte Namen und Dateischreiben gehärtet. | SQL isoliert mit Node/SQLite geprüft; Android-Export und Tests ausstehend. |
+| 30.11.2026; Uhrzeit und Commit siehe `git log` | Manuelle Erstellung protokolliert und Store-Validierung verstärkt. | CREATE mit Begründung transaktional; Korrektur und Nachtrag prüfen Referenzen und Intervalle. Testquellen ungestartet; vollständiges Vorher-/Nachher-Journal und Oberfläche fehlen. |
+
+Der eigene Hash eines Dokumentationscommits kann nicht Bestandteil dieses
+Commits sein; er wird im nächsten Statusupdate nachgetragen oder ist mit
+`git log` anhand von Zeit und Commit-Nachricht nachvollziehbar.
 
 ## 19. Offene Entscheidungen vor betroffenen Phasen
 
