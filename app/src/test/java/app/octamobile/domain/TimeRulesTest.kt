@@ -24,7 +24,8 @@ class TimeRulesTest {
     fun clock_jump_is_detected_at_configured_tolerance() {
         assertFalse(TimeRules.isClockJump(10_000, 10_000))
         assertFalse(TimeRules.isClockJump(10_000, 14_999))
-        assertTrue(TimeRules.isClockJump(10_000, 5_000))
+        assertFalse(TimeRules.isClockJump(10_000, 5_000))
+        assertTrue(TimeRules.isClockJump(10_000, 4_999))
         assertTrue(TimeRules.isClockJump(20_000, 10_000, 5_000))
     }
 

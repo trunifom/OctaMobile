@@ -5,6 +5,7 @@
 OctaMobile befindet sich in der P1-Entwicklung. Die manuelle Zeiterfassung
 existiert als Quellcode, wurde aber noch nicht auf einem Android-Gerät gebaut
 oder ausgeführt. Bluetooth, Würfel, Musik und Smart Home sind nicht implementiert.
+**Bitte noch keine echten Arbeitszeitdaten eingeben oder ihr vertrauen.**
 
 ## Geplanter P1-Arbeitsablauf
 
@@ -14,8 +15,8 @@ oder ausgeführt. Bluetooth, Würfel, Musik und Smart Home sind nicht implementi
 4. Bei Wechsel beendet die App den bisherigen Eintrag und beginnt den neuen
    Eintrag am selben Übergangszeitpunkt.
 5. Einen laufenden Eintrag kann der Nutzer stoppen.
-6. Nach einem Neustart wird ein aktiver Eintrag sichtbar geprüft, aber nicht
-   still neu gestartet.
+6. Aktive Einträge werden derzeit allgemein mit einer Prüfmeldung angezeigt;
+   eine vollständige Wiederherstellung und Entscheidungsmöglichkeit fehlen.
 
 ## Datenspeicherung
 
@@ -26,9 +27,11 @@ Sicherung und ein Import werden in einer späteren P1/P4-Erweiterung umgesetzt.
 ## Uhrzeit und Unsicherheit
 
 Start- und Endpunkte werden als UTC-Zeitstempel gespeichert. Die Anzeige erfolgt
-in der lokalen Gerätesynchronisation. Wird eine starke Abweichung zwischen
+in der lokalen Gerätezeitzone. Wird beim Stoppen oder Wechseln eine starke Abweichung zwischen
 Wanduhr und monotoner Gerätedauer erkannt, wird der Eintrag als unsicher
-gekennzeichnet. Die App erfindet dabei keine fehlende Dauer.
+gekennzeichnet. Die laufende Anzeige verwendet derzeit dennoch die Wanduhr
+und ist bei Änderungen nicht zuverlässig. Ein Geräteneustart kann nicht in
+allen Fällen erkannt werden.
 
 Nach einem Prozess- oder Geräte-Neustart kann ein laufender Eintrag eine
 Wiederherstellungsprüfung erfordern. Bis dahin kann die App ihn nicht als
@@ -46,7 +49,8 @@ Datenbankfehler kann etwa durch einen stabilen Fehlercode gekennzeichnet sein.
 - Keine Hardwareakzeptanz
 - Keine CSV- oder JSON-Sicherung
 - Keine Korrektur-/Löschoberfläche
-- Kein Export
+- CSV-Export ist als ungeprüfter Entwurf vorhanden; er ist nicht als Sicherung
+  geeignet und kann bei archivierten Tätigkeiten oder Projekten Namen verlieren.
 - Keine Benachrichtigungsdokumentation als laufender Dienst
 - Keine Musik-, Cast-, Hue- oder YouTube-Music-Funktion
 

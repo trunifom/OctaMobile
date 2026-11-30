@@ -7,6 +7,11 @@ Herstellern der Würfel verbunden.
 
 ## Stand
 
+**Experimenteller Entwicklungsstand: nicht für echte Arbeitszeitdaten
+verwenden.** P1 ist weder gebaut noch getestet. Insbesondere sind
+Wiederherstellung, Uhrzeitänderungen, parallele Befehle und Export noch nicht
+zuverlässig abgesichert.
+
 Die manuelle Zeiterfassung ist als erste vertikale P1-Implementierung vorhanden:
 Tätigkeiten und Projekte können lokal angelegt, Tätigkeiten gestartet/gewechselt/
 gestoppt und aktive sowie abgeschlossene Einträge in SQLite gespeichert werden.

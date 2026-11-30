@@ -3,7 +3,7 @@
 **Stand:** 29.11.2026 · **Status:** Arbeitsgrundlage für die Entwicklung, offene Punkte siehe § 19
 **Projekt:** eigenständige Android-App · **Sprache der Oberfläche:** Deutsch
 
-> **Wichtig:** OctaMobile ist erst ein nicht gebautes Grundgerüst. Die
+> **Wichtig:** OctaMobile enthält experimentellen, nicht gebauten P1-Code. Die
 > Anforderungen in diesem Dokument beschreiben **Soll-Zustände**, keine bereits
 > vorhandenen Funktionen. Weder Android-Build noch Würfel, Hintergrundbetrieb,
 > Musik, Cast oder Hue wurden in OctaMobile getestet.
@@ -503,6 +503,7 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 29.11.2026 21:55 CET | P1-Fehler- und Änderungshärtung angefangen. | Stabile Fehlercodes, Recovery-Anzeige, manuelle Einträge, Überlappungs-/Eingabevalidierung, Archivierung und Änderungsjournal ergänzt. Neue Dokumente für KI-Agenten, Nutzer, Architektur, Fehler und GitHub-Vorbereitung angelegt. Kein Commit und kein Build/Test; JDK 17/Android SDK fehlen. |
 | 29.11.2026 22:03 CET | Android-Projektbasis für P1 ergänzt. | Material-3-/Dark-/Dynamic-Theme, deutsche Ressourcen, App-Symbol, Manifest- und Backup-Regeln sowie Archivierungsaktionen ergänzt. P1 fordert weiterhin keine Laufzeitberechtigungen an. Kein Build oder Gerätetest. |
 | 29.11.2026 22:10 CET | Android-CSV-Export begonnen. | Storage Access Framework, UTF-8/BOM-Ausgabe, Nutzerwarnung und sichtbare Exportfehler ergänzt. Kein Build, kein Unit-Testlauf oder Gerätetest. |
+| 30.11.2026 07:42 CET | P1-Datenbankinvarianten nachträglich gehärtet. | Neuer eindeutiger Index und Migration 1→2, transaktionale Behandlung von Start/Stopp, gezielte Tests ergänzt; Index und Rollback isoliert mit SQLite geprüft. Android-Build und Tests weiterhin ausstehend; reale Daten noch nicht verwenden. |
 
 ## 19. Offene Entscheidungen vor betroffenen Phasen
 

@@ -5,6 +5,11 @@
 
 ## Aktueller Stand
 
+**Warnung:** Frühere Aussagen, P1 oder CSV seien fertig, waren verfrüht.
+Kein Kotlin-/Android-Build oder Testlauf hat stattgefunden; keine echten
+Arbeitszeitdaten verwenden. Die untenstehenden historischen Einträge
+beschreiben Codeänderungen, keine Abnahme.
+
 | Datum/Uhrzeit | Commit/HEAD | Bereich | Status | Nachweis / Grenzen |
 |---|---|---|---|---|
 | 29.11.2026 21:46 CET | `323e543` (Grundgerüst-Dokumentationsstand); neue Änderungen uncommitted | P0 | blockiert | Kein JDK 17, kein Android Studio/SDK, kein `adb`; keine Installation zugelassen. |
@@ -16,6 +21,7 @@
 | 29.11.2026 22:09 CET | `49f359d` | P1 CSV/Migration | commit erstellt, nicht Android-verifiziert | CSV-Domainformatierung, Formula-Injektionsschutz, DST-/Zeitzonentests und konservative Migrationserkennung committed. Kein Build, kein Testlauf, kein Gerätetest. |
 | 29.11.2026 22:10 CET | `49f359d`; neue Änderungen uncommitted | P1 CSV-Android-Export | begonnen, nicht verifiziert | Storage-Acess-Framework-Dateiauswahl, UTF-8/BOM-Ausgabe, Exportwarnung und Erfolgs-/Fehlerstatus ergänzt. Kein Build, kein Testlauf, kein Gerätetest. |
 | 29.11.2026 22:12 CET | `a5b0e79` | P1 CSV-Android-Export | commit erstellt, nicht Android-verifiziert | SAF-Export, Bestätigungswarnung, UTF-8/BOM und sichtbare Exportfehler committed. Kein Build, kein Testlauf, kein Gerätetest. |
+| 30.11.2026 07:42 CET | Basis `0e1d0f4`; Commit dieses Eintrags siehe `git log` | P1-Datenbanksicherheit | Änderungen, nicht Android-verifiziert | Version-2-Migration für aktive Einträge, transaktionale Idempotenz und Stopp; SQLite-Index und Rollback isoliert mit Node/SQLite geprüft. Android-Instrumentierungstests hinzugefügt, nicht ausgeführt. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach
@@ -40,7 +46,10 @@
 3. `.\gradlew.bat :app:testDebugUnitTest` ausführen.
 4. `.\gradlew.bat :app:lintDebug` ausführen.
 5. `.\gradlew.bat :app:assembleDebug` ausführen.
-6. Bei erfolgreichen Checks Änderungen einzeln prüfen und committen.
+6. Android-Instrumentierung mit `.\gradlew.bat :app:connectedDebugAndroidTest`
+   auf einem geeigneten Gerät ausführen. BLE-Hardware ist dafür nicht nötig.
+7. Uhr-/Neustartlogik, alle Überlappungs- und Änderungsjournalpfade sowie
+   CSV-Sicherheit und Activity-Lebenszyklus vor produktiver Nutzung beheben.
 
 ## Offene Entscheidungen
 
@@ -51,7 +60,8 @@
 
 ## Commit-Regel
 
-Nur vollständig integrierte und verifizierte Funktionen committen. Das Commit-
-Format enthält Datum, Bereich und ausführliche Änderungen sowie den
-vorgeschriebenen Co-author-Trailer. Pushen erfolgt niemals ohne ausdrückliche
-Anweisung.
+Der Nutzer hat am 29.11.2026 ausdrücklich auch ungeprüfte lokale Commits
+erlaubt. Diese müssen im Committext und hier als ungeprüft gekennzeichnet
+werden; sie sind keine fertigen Funktionen. Pushen erfolgt niemals ohne
+ausdrückliche Anweisung. Den Hash des eigenen Status-Commits liefert `git log`,
+da ein Commit seinen eigenen Hash nicht stabil enthalten kann.

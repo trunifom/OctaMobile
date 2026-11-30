@@ -9,6 +9,8 @@ import app.octamobile.domain.EntryChange
 import app.octamobile.domain.EntrySource
 import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
+import app.octamobile.domain.TimeRules
+import app.octamobile.domain.InvalidInputException
 
 class OctaDatabase(context: Context) :
     SQLiteOpenHelper(
@@ -20,7 +22,7 @@ class OctaDatabase(context: Context) :
     TimeTrackingStore {
 
     companion object {
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
         const val DATABASE_NAME = "octamobile.db"
     }
 
@@ -60,7 +62,7 @@ class OctaDatabase(context: Context) :
         )
         db.execSQL("CREATE INDEX idx_entries_active ON time_entries(end_epoch_ms)")
         db.execSQL(
-            "CREATE UNIQUE INDEX idx_time_entries_one_active ON time_entries(end_epoch_ms) WHERE end_epoch_ms IS NULL",
+            "CREATE UNIQUE INDEX idx_time_entries_one_active ON time_entries((1)) WHERE end_epoch_ms IS NULL",
         )
         db.execSQL("CREATE INDEX idx_entries_activity ON time_entries(activity_id)")
         db.execSQL(
@@ -85,12 +87,27 @@ class OctaDatabase(context: Context) :
                 "OM-TIME-DB-001: Ungültige Datenbankmigration von $oldVersion zu $newVersion.",
             )
         }
-        for (version in oldVersion until newVersion) {
-            when (version) {
-                else -> throw IllegalStateException(
-                    "OM-TIME-DB-001: Keine Migration von Datenbankversion $version zu ${version + 1}.",
+        if (oldVersion == 1 && newVersion == 2) {
+            val activeCount = db.rawQuery(
+                "SELECT COUNT(*) FROM time_entries WHERE end_epoch_ms IS NULL",
+                null,
+            ).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
+            if (activeCount > 1) {
+                throw IllegalStateException(
+                    "OM-TIME-DB-002: Mehrere aktive Zeiteinträge gefunden; Migration abgebrochen.",
                 )
             }
+            db.execSQL("DROP INDEX IF EXISTS idx_time_entries_one_active")
+            db.execSQL(
+                "CREATE UNIQUE INDEX idx_time_entries_one_active ON time_entries((1)) WHERE end_epoch_ms IS NULL",
+            )
+        } else {
+            throw IllegalStateException(
+                "OM-TIME-DB-001: Keine Migration von Datenbankversion $oldVersion zu $newVersion.",
+            )
         }
     }
 
@@ -174,9 +191,18 @@ class OctaDatabase(context: Context) :
         monoNow: Long,
     ): TimeEntry = writableDatabase.runInTransaction {
         val active = getActiveEntry()
+        val currentActivity = getActivity(activityId)
+            ?: throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
+        if (currentActivity.archived || currentActivity.projectId != projectId) {
+            throw InvalidInputException("Die Tätigkeit wurde geändert oder archiviert. Bitte erneut auswählen.")
+        }
         if (active != null) {
+            if (active.activityId == activityId && active.projectId == projectId) {
+                return@runInTransaction active
+            }
+            requireValidEnd(active, wallNow)
             val startMono = active.startMonoMs
-            val uncertain = startMono == null ||
+            val uncertain = active.uncertain || startMono == null ||
                 monoNow < startMono ||
                 app.octamobile.domain.TimeRules.isClockJump(
                     wallElapsedMs = wallNow - active.startEpochMs,
@@ -218,10 +244,15 @@ class OctaDatabase(context: Context) :
         )
     }
 
-    override fun stopActiveEntry(wallNow: Long, uncertain: Boolean): TimeEntry =
+    override fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry? =
         writableDatabase.runInTransaction {
             val active = getActiveEntry()
-                ?: throw IllegalStateException("OM-TIME-DB-004: Kein aktiver Zeiteintrag vorhanden.")
+                ?: return@runInTransaction null
+            requireValidEnd(active, wallNow)
+            val startMono = active.startMonoMs
+            val uncertain = active.uncertain || startMono == null ||
+                monoNow < startMono ||
+                TimeRules.isClockJump(wallNow - active.startEpochMs, monoNow - startMono)
             val values = ContentValues().apply {
                 put("end_epoch_ms", wallNow)
                 put("uncertain", if (uncertain) 1 else 0)
@@ -235,6 +266,15 @@ class OctaDatabase(context: Context) :
             if (rows != 1) throw IllegalStateException("OM-TIME-DB-005: Aktiven Eintrag konnte nicht atomar stoppen.")
             active.copy(endEpochMs = wallNow, uncertain = uncertain)
         }
+
+    private fun requireValidEnd(active: TimeEntry, wallNow: Long) {
+        if (wallNow <= active.startEpochMs) {
+            throw InvalidInputException(
+                "Der aktuelle Zeitpunkt liegt nicht nach dem Beginn. Uhrzeit prüfen und erneut versuchen.",
+                "OM-TIME-INPUT-005",
+            )
+        }
+    }
 
     override fun archiveActivity(id: Long) {
         val rows = writableDatabase.update(
@@ -405,8 +445,7 @@ class OctaDatabase(context: Context) :
         startEpochMs = cursor.getLong(3),
         startMonoMs = cursor.getIfNotNull(4),
         endEpochMs = cursor.getIfNotNull(5),
-        source = runCatching { EntrySource.valueOf(cursor.getString(6)) }
-            .getOrElse { EntrySource.MANUAL },
+        source = EntrySource.valueOf(cursor.getString(6)),
         uncertain = cursor.getInt(7) == 1,
     )
 
@@ -448,7 +487,7 @@ class OctaDatabase(context: Context) :
             if (previousStart == null) putNull("previous_start_epoch_ms") else put("previous_start_epoch_ms", previousStart)
             if (previousEnd == null) putNull("previous_end_epoch_ms") else put("previous_end_epoch_ms", previousEnd)
         }
-        val id = insert("entry_changes", null, values)
+        val id = writableDatabase.insert("entry_changes", null, values)
         if (id < 1) {
             throw IllegalStateException(
                 "OM-TIME-DB-019: Änderungsnachweis konnte nicht gespeichert werden.",

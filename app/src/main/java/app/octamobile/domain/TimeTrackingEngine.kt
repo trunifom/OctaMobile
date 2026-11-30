@@ -27,16 +27,8 @@ class TimeTrackingEngine(
             throw InvalidInputException("Die gewählte Tätigkeit ist archiviert.")
         }
 
-        val active = store.getActiveEntry()
         val wallNow = clock.wallEpochMillis()
         val monoNow = clock.monotonicElapsedMillis()
-
-        if (active != null && active.activityId == activityId &&
-            active.projectId == activity.projectId
-        ) {
-            return active
-        }
-
         return store.switchActiveEntry(
             activityId = activityId,
             projectId = activity.projectId,
@@ -46,17 +38,9 @@ class TimeTrackingEngine(
     }
 
     fun stop(): TimeEntry? {
-        val active = store.getActiveEntry() ?: return null
         val wallNow = clock.wallEpochMillis()
         val monoNow = clock.monotonicElapsedMillis()
-        val startMono = active.startMonoMs
-        val uncertain = startMono == null ||
-            monoNow < startMono ||
-            TimeRules.isClockJump(
-                wallElapsedMs = wallNow - active.startEpochMs,
-                monotonicElapsedMs = monoNow - startMono,
-            )
-        return store.stopActiveEntry(wallNow, uncertain)
+        return store.stopActiveEntry(wallNow, monoNow)
     }
 
     fun activeEntry(): TimeEntry? = store.getActiveEntry()

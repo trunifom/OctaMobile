@@ -20,7 +20,7 @@ interface TimeTrackingStore {
         wallNow: Long,
         monoNow: Long,
     ): TimeEntry
-    fun stopActiveEntry(wallNow: Long, uncertain: Boolean): TimeEntry
+    fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry?
     fun archiveActivity(id: Long)
     fun archiveProject(id: Long)
     fun insertEntry(entry: TimeEntry): TimeEntry

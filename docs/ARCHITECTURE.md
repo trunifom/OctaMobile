@@ -33,7 +33,7 @@ Die Domain enthält:
 - `OctaTimeException`
 - `ActiveRecoveryStatus`
 
-Wesentliche Invarianten:
+Angestrebte Invarianten (P1 ist noch nicht vollständig abgesichert):
 
 - höchstens ein aktiver Eintrag
 - identischer Wechselzeitpunkt für Schließen und Öffnen
@@ -46,7 +46,7 @@ Wesentliche Invarianten:
 
 ## Persistenz
 
-Version 1 des Datenmodells enthält:
+Version 2 des Datenmodells enthält:
 
 - `activities`
 - `projects`
@@ -58,8 +58,18 @@ Ende, Quelle, Unsicherheitsmarker und optionales Projekt. `entry_changes`
 bewahrt Vorher-Zustand, Änderungszeitpunkt, Typ und Begründung.
 
 SQLite-Operationen für Wechsel, Stop und Korrektur laufen über Transaktionen.
-Eine zusätzliche aktive Sitzung oder ein nicht eindeutiges aktives Ergebnis wird
-nicht still akzeptiert.
+Ein partieller eindeutiger Index auf eine Konstante verhindert mehrere aktive
+Einträge. Migration 1→2 bricht bei bereits mehrfach aktiven Einträgen ab und
+löscht diese nicht. Start/Wechsel und Stopp prüfen den aktiven Eintrag in der
+Transaktion erneut. Zeitpunkte vor oder gleich dem Start werden abgelehnt.
+Die Migration muss noch auf Android geprüft werden.
+
+Offen: Eine bootübergreifend sichere Uhr- und Wiederherstellungslogik,
+Überlappungsprüfung für alle Schreibpfade, ein vollständiges Änderungsjournal,
+und Synchronisierung der übrigen Operationen. Die UI berechnet die laufende
+Dauer derzeit aus der Wanduhr. Der CSV-Export liest nur nicht archivierte
+Namen und ist bei Activity-Neustart und Schreibfehlern nicht robust. Daher ist
+die App derzeit nicht für echte Zeitdaten geeignet.
 
 ## Fehlermodell
 
@@ -73,15 +83,16 @@ Ein vollständiger Katalog befindet sich in `docs/ERROR_HANDLING.md`.
 
 ## Threads
 
-Der ViewModel führt Datenbankzugriffe auf `Dispatchers.IO` aus. Zustände werden
-für Compose auf dem Main-Thread aktualisiert. Keine Datenbankarbeit läuft in
-Compose-Callbacks direkt.
+Das ViewModel führt Datenbankzugriffe grundsätzlich auf `Dispatchers.IO` aus.
+Der CSV-Dateischreibpfad läuft derzeit jedoch auf dem UI-Thread und muss
+überarbeitet werden. Zustand und Fehler konkurrierender Aktualisierungen sind
+ebenfalls noch nicht ausreichend abgesichert.
 
 ## Noch nicht implementiert
 
-- Room/Migration oder eine spätere Datenbankschema-Migration
+- Android-Migrationstests und weitere Migrationspfade
 - vollständige Korrektur-/Löschoberfläche
-- CSV/JSON
+- geprüfter CSV-Export sowie JSON-Sicherung
 - Benachrichtigungs-/Foreground-Service-Lebenszyklus
 - BLE
 - Musik

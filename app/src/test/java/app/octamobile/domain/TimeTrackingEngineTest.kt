@@ -20,9 +20,9 @@ class TimeTrackingEngineTest {
         clock.mono = 15_000
         val switched = engine.switchTo(second)
 
-        assertEquals(15_000, switched.startEpochMs)
+        assertEquals(15_000L, switched.startEpochMs)
         assertEquals(1, store.closedEntries)
-        assertEquals(15_000, store.previousEnd)
+        assertEquals(15_000L, store.previousEnd)
         assertEquals(second, switched.activityId)
     }
 
@@ -54,7 +54,7 @@ class TimeTrackingEngineTest {
         val stopped = engine.stop()
 
         assertTrue(stopped!!.uncertain)
-        assertEquals(90_000, stopped.endEpochMs)
+        assertEquals(90_000L, stopped.endEpochMs)
         assertNull(store.getActiveEntry())
     }
 
@@ -66,6 +66,7 @@ class TimeTrackingEngineTest {
         val activity = engine.createActivity("Entwicklung", null)
         engine.switchTo(activity)
 
+        clock.wall = 41_000
         clock.mono = 10_000
         val stopped = engine.stop()
 
@@ -87,6 +88,37 @@ class TimeTrackingEngineTest {
         val engine = TimeTrackingEngine(FakeStore(), FakeClock())
 
         assertNull(engine.stop())
+    }
+
+    @Test
+    fun stop_twice_does_not_create_or_modify_another_entry() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 10_000, mono = 10_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("Entwicklung", null)
+        engine.switchTo(activity)
+        clock.wall = 11_000
+        clock.mono = 11_000
+
+        val stopped = engine.stop()
+        assertNull(engine.stop())
+        assertEquals(stopped, engine.entries().single())
+    }
+
+    @Test
+    fun switching_at_or_before_start_does_not_close_active_entry() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 10_000, mono = 10_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val first = engine.createActivity("Erste", null)
+        val second = engine.createActivity("Zweite", null)
+        val active = engine.switchTo(first)
+
+        val error = runCatching { engine.switchTo(second) }.exceptionOrNull()
+
+        assertTrue(error is InvalidInputException)
+        assertEquals(active, engine.activeEntry())
+        assertEquals(1, store.entriesCreated)
     }
 
     @Test
@@ -237,11 +269,11 @@ class TimeTrackingEngineTest {
             engine.createEntry(activity, null, 10_000, null, "Manuell")
         }.exceptionOrNull()
 
-        assertTrue(error is OctaTimeException)
+        assertTrue(error is InvalidInputException)
     }
 
     @Test
-    fun successful_correction_keeps_old_values_in_change_history_interface() {
+    fun successful_correction_updates_interval() {
         val store = FakeStore()
         val clock = FakeClock(wall = 100_000, mono = 100_000)
         val engine = TimeTrackingEngine(store, clock)
@@ -257,8 +289,8 @@ class TimeTrackingEngineTest {
             "Tatsächliche Uhrzeit korrigiert",
         )
 
-        assertEquals(11_000, corrected.startEpochMs)
-        assertEquals(21_000, corrected.endEpochMs)
+        assertEquals(11_000L, corrected.startEpochMs)
+        assertEquals(21_000L, corrected.endEpochMs)
     }
 
     @Test
@@ -328,6 +360,8 @@ class TimeTrackingEngineTest {
         ): TimeEntry {
             val active = getActiveEntry()
             if (active != null) {
+                if (active.activityId == activityId && active.projectId == projectId) return active
+                if (wallNow <= active.startEpochMs) throw InvalidInputException("Ungültiger Zeitpunkt")
                 closedEntries++
                 previousEnd = wallNow
                 entries[entries.indexOf(active)] =
@@ -345,9 +379,12 @@ class TimeTrackingEngineTest {
             return next
         }
 
-        override fun stopActiveEntry(wallNow: Long, uncertain: Boolean): TimeEntry {
-            val active = getActiveEntry()
-                ?: throw IllegalStateException("No active entry")
+        override fun stopActiveEntry(wallNow: Long, monoNow: Long): TimeEntry? {
+            val active = getActiveEntry() ?: return null
+            if (wallNow <= active.startEpochMs) throw InvalidInputException("Ungültiger Zeitpunkt")
+            val startMono = active.startMonoMs
+            val uncertain = active.uncertain || startMono == null || monoNow < startMono ||
+                TimeRules.isClockJump(wallNow - active.startEpochMs, monoNow - startMono)
             val stopped = active.copy(endEpochMs = wallNow, uncertain = uncertain)
             entries[entries.indexOf(active)] = stopped
             return stopped
