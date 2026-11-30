@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.octamobile.domain.Activity
 import app.octamobile.domain.InvalidInputException
+import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,5 +90,23 @@ class OctaDatabaseTransactionTest {
 
         assertThrows(InvalidInputException::class.java) { store.archiveActivity(activity) }
         assertEquals(false, store.getActivity(activity)?.archived)
+    }
+
+    @Test
+    fun exportSnapshotIncludesArchivedNamesAndHistoricalEntries() {
+        val project = store.insertProject(Project(name = "Altprojekt"))
+        val activity = store.insertActivity(Activity(name = "Alte Tätigkeit", projectId = project))
+        store.insertEntry(TimeEntry(activityId = activity, projectId = project, startEpochMs = 1000, endEpochMs = 2000))
+        store.archiveActivity(activity)
+        store.archiveProject(project)
+
+        val snapshot = store.exportSnapshot()
+
+        assertEquals("Alte Tätigkeit", snapshot.activities.single().name)
+        assertEquals(true, snapshot.activities.single().archived)
+        assertEquals("Altprojekt", snapshot.projects.single().name)
+        assertEquals(true, snapshot.projects.single().archived)
+        assertEquals(activity, snapshot.entries.single().activityId)
+        assertEquals(project, snapshot.entries.single().projectId)
     }
 }

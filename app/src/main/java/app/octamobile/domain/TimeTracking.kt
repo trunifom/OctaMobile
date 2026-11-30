@@ -4,6 +4,7 @@ import kotlin.math.abs
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.io.OutputStream
 
 data class Activity(
     val id: Long = 0,
@@ -60,12 +61,19 @@ object TimeRules {
     }
 
     fun escapeCsvCell(value: String): String {
-        val trimmed = value.trim()
-        val safe = if (trimmed.isNotEmpty() &&
-            trimmed.first() in charArrayOf('=', '+', '-', '@', '\t', '\r')
-        ) "'$trimmed" else trimmed
+        val firstNonWhitespace = value.firstOrNull { !it.isWhitespace() }
+        val dangerous = value.takeWhile { it.isWhitespace() }.any { it in charArrayOf('\t', '\r', '\n') } ||
+            firstNonWhitespace in listOf('=', '+', '-', '@')
+        val safe = if (dangerous) "'$value" else value
         val quoted = safe.replace("\"", "\"\"")
         return "\"$quoted\""
+    }
+
+    fun writeCsv(output: OutputStream, csv: String) {
+        output.bufferedWriter(Charsets.UTF_8).use { writer ->
+            writer.write('\uFEFF'.toString())
+            writer.write(csv)
+        }
     }
 
     fun csvForEntries(
@@ -88,9 +96,10 @@ object TimeRules {
         val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
         val rows = entries.sortedByDescending { it.startEpochMs }.map { entry ->
             val activityName = activities.firstOrNull { it.id == entry.activityId }?.name
-                ?: "Unbekannte oder archivierte Tätigkeit"
+                ?: throw OctaTimeException("OM-TIME-EXPORT-002", "Eine referenzierte Tätigkeit fehlt.")
             val projectName = entry.projectId?.let { projectId ->
                 projects.firstOrNull { it.id == projectId }?.name
+                    ?: throw OctaTimeException("OM-TIME-EXPORT-002", "Ein referenziertes Projekt fehlt.")
             } ?: ""
             val startInstant = Instant.ofEpochMilli(entry.startEpochMs)
             val endInstant = entry.endEpochMs?.let(Instant::ofEpochMilli)

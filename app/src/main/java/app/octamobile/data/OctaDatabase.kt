@@ -176,13 +176,31 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
             }
         }
 
-    override fun listEntries(): List<TimeEntry> =
-        readableDatabase.rawQuery(
+    override fun listEntries(): List<TimeEntry> = readEntries(readableDatabase)
+
+    private fun readEntries(db: SQLiteDatabase): List<TimeEntry> =
+        db.rawQuery(
             "SELECT id,activity_id,project_id,start_epoch_ms,start_mono_ms,end_epoch_ms,source,uncertain FROM time_entries ORDER BY start_epoch_ms DESC",
             null,
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(readEntry(cursor)) }
         }
+
+    override fun exportSnapshot(): ExportSnapshot = writableDatabase.runInTransaction {
+        val activities = rawQuery(
+            "SELECT id,name,project_id,archived FROM activities ORDER BY id",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readActivity(cursor)) }
+        }
+        val projects = rawQuery(
+            "SELECT id,name,archived FROM projects ORDER BY id",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readProject(cursor)) }
+        }
+        ExportSnapshot(activities, projects, readEntries(this))
+    }
 
     override fun switchActiveEntry(
         activityId: Long,

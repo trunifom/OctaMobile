@@ -1,6 +1,7 @@
 package app.octamobile.domain
 
 import app.octamobile.data.TimeTrackingStore
+import app.octamobile.data.ExportSnapshot
 
 class TimeTrackingEngine(
     private val store: TimeTrackingStore,
@@ -57,6 +58,14 @@ class TimeTrackingEngine(
     fun activities(): List<Activity> = store.listActivities()
     fun projects(): List<Project> = store.listProjects()
     fun entries(): List<TimeEntry> = store.listEntries()
+    fun exportSnapshot(): ExportSnapshot {
+        val snapshot = store.exportSnapshot()
+        return snapshot.copy(entries = snapshot.entries.map { entry ->
+            if (entry.endEpochMs == null && recoveryStatus(entry) is ActiveRecoveryStatus.RequiresReview) {
+                entry.copy(uncertain = true)
+            } else entry
+        })
+    }
 
     @Synchronized
     fun distrustActive(entryId: Long) {
@@ -207,6 +216,7 @@ class TimeTrackingEngine(
         active ?: return ActiveRecoveryStatus.None
         val trustworthy = active.id == trustedActiveId &&
             TimeRules.elapsedIfReliable(active, clock.wallEpochMillis(), clock.monotonicElapsedMillis()) != null
+        if (!trustworthy) distrustActive(active.id)
         return if (trustworthy) ActiveRecoveryStatus.Recovered(active)
         else ActiveRecoveryStatus.RequiresReview(active)
     }

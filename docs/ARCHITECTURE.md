@@ -78,9 +78,34 @@ unentdeckt bleiben.
 
 Offen: Eine vollständige Wiederherstellungs-/Korrekturoberfläche,
 vollständige Eingabevalidierung direkt an allen Store-Grenzen, ein vollständiges
-Änderungsjournal und Synchronisierung der übrigen Operationen. Der CSV-Export liest nur nicht archivierte
-Namen und ist bei Activity-Neustart und Schreibfehlern nicht robust. Daher ist
-die App derzeit nicht für echte Zeitdaten geeignet.
+Änderungsjournal und Synchronisierung der übrigen Operationen. Daher ist die
+App derzeit nicht für echte Zeitdaten geeignet.
+
+## CSV-Export (ungeprüfter Entwurf)
+
+Nach der Android-Dateiauswahl liest die App Einträge und sämtliche Tätigkeiten
+und Projekte einschließlich archivierter Namen innerhalb einer SQLite-Transaktion.
+Fehlende Referenzen brechen die Erzeugung mit `OM-TIME-EXPORT-002` ab; es
+werden keine Ersatznamen erfunden. Der Export enthält den zum Lesezeitpunkt
+aktuellen Datenstand, nicht den beim Öffnen des Dateidialogs. Aktive Einträge
+ohne vertrauenswürdige Zeitbasis erhalten im Export einen Unsicherheitsmarker;
+dies allein verändert nicht den gespeicherten Eintrag.
+
+CSV-Zellen werden zitiert und Anführungszeichen verdoppelt; führende und
+abschließende Leerzeichen bleiben erhalten. Bei potenziellen Tabellenformeln
+oder führenden Steuerzeichen wird ein Apostroph vorangestellt. Dieser Schutz
+verändert betroffene Exportwerte und ist keine Garantie für alle
+Tabellenprogramme oder spätere Weiterverarbeitung. Der Export schreibt UTF-8
+mit BOM und lokale ISO-Zeitpunkte mit UTC-Offset, nicht mit Zeitzonen-ID.
+
+Dateiauswahl-Ergebnisse benötigen keinen Activity-lokalen CSV-Zwischenspeicher.
+Erstellung und Dateischreiben laufen im ViewModel auf `Dispatchers.IO`.
+Schreib-/Schließfehler werden gemeldet; ein Provider kann eine leere oder
+teilweise Datei hinterlassen. Die Ausgabe ist nicht atomar. Bei Prozessende
+während des Schreibens gibt es weder Fortsetzung noch garantierte Fehlermeldung.
+Der Export liegt vollständig im Speicher und kann bei großen Datenmengen
+scheitern. Die Activity-Neuerstellung und Provider-Fehler sind noch nicht
+auf Android getestet.
 
 ## Fehlermodell
 
@@ -94,10 +119,9 @@ Ein vollständiger Katalog befindet sich in `docs/ERROR_HANDLING.md`.
 
 ## Threads
 
-Das ViewModel führt Datenbankzugriffe grundsätzlich auf `Dispatchers.IO` aus.
-Der CSV-Dateischreibpfad läuft derzeit jedoch auf dem UI-Thread und muss
-überarbeitet werden. Zustand und Fehler konkurrierender Aktualisierungen sind
-ebenfalls noch nicht ausreichend abgesichert.
+Das ViewModel führt Datenbankzugriffe und CSV-Dateischreiben grundsätzlich auf
+`Dispatchers.IO` aus. Zustand und Fehler konkurrierender Aktualisierungen sind
+noch nicht ausreichend abgesichert.
 
 ## Noch nicht implementiert
 

@@ -44,14 +44,31 @@ Fehler werden in der Oberfläche verständlich angezeigt. Die App zeigt keine
 Technologiestacktrace oder vollständige Geräte-/Gerätekennungen. Ein
 Datenbankfehler kann etwa durch einen stabilen Fehlercode gekennzeichnet sein.
 
+## CSV-Export (experimentell)
+
+Nach der Warnung kann ein Speicherziel über die Android-Dateiauswahl gewählt
+werden; Abbrechen speichert nichts. Der Export enthält den Datenstand nach der
+Dateiauswahl und berücksichtigt auch archivierte Tätigkeiten und Projekte.
+Er enthält persönliche Zeitdaten und ist **keine Sicherung**. Die Datei enthält
+UTC-Zeitpunkte und lokale Zeiten mit UTC-Offset. Bei als unsicher erkannten
+Einträgen steht in der Spalte `unsicher` „ja“.
+
+Zum Schutz vor Tabellenformeln kann ein Apostroph am Anfang betroffener Werte
+ergänzt werden. Der Schutz hängt vom verwendeten Tabellenprogramm ab; Dateien
+nicht unbedacht öffnen oder weitergeben. Bei Schreibfehlern kann eine leere
+oder unvollständige Datei zurückbleiben; auch Fehler vor dem Schreiben können
+eine bereits angelegte leere Datei hinterlassen. Datei prüfen und gegebenenfalls selbst
+löschen. Wird die App beim Schreiben beendet, kann dies ohne Abschlussmeldung
+passieren. Export und Wiederherstellung nach Activity-/Prozessneustart sind
+noch nicht auf Android geprüft.
+
 ## Noch nicht verfügbar
 
 - Keine BLE-Würfelverbindung
 - Keine Hardwareakzeptanz
 - Keine CSV- oder JSON-Sicherung
 - Keine Korrektur-/Löschoberfläche
-- CSV-Export ist als ungeprüfter Entwurf vorhanden; er ist nicht als Sicherung
-  geeignet und kann bei archivierten Tätigkeiten oder Projekten Namen verlieren.
+- CSV-Export ist nur ein ungeprüfter Entwurf und nicht als Sicherung geeignet.
 - Keine Benachrichtigungsdokumentation als laufender Dienst
 - Keine Musik-, Cast-, Hue- oder YouTube-Music-Funktion
 

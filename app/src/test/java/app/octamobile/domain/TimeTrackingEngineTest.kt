@@ -2,6 +2,7 @@ package app.octamobile.domain
 
 import app.octamobile.data.TimeTrackingStore
 import app.octamobile.data.ActiveSwitchResult
+import app.octamobile.data.ExportSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -261,6 +262,39 @@ class TimeTrackingEngineTest {
         clock.wall += 60_000
         clock.mono += 1_000
         assertTrue(engine.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
+        clock.wall = 52_000
+        clock.mono = 12_000
+        assertTrue(engine.recoveryStatus() is ActiveRecoveryStatus.RequiresReview)
+    }
+
+    @Test
+    fun export_marks_recovered_active_entry_uncertain_without_mutating_storage() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 50_000, mono = 10_000)
+        val original = TimeTrackingEngine(store, clock)
+        val activity = original.createActivity("A", null)
+        original.switchTo(activity)
+
+        assertEquals(false, original.exportSnapshot().entries.single().uncertain)
+        val restarted = TimeTrackingEngine(store, clock)
+        assertTrue(restarted.exportSnapshot().entries.single().uncertain)
+        assertEquals(false, store.getActiveEntry()!!.uncertain)
+    }
+
+    @Test
+    fun export_invalidates_trust_after_observed_clock_jump() {
+        val store = FakeStore()
+        val clock = FakeClock(wall = 50_000, mono = 10_000)
+        val engine = TimeTrackingEngine(store, clock)
+        val activity = engine.createActivity("A", null)
+        engine.switchTo(activity)
+        clock.wall += 60_000
+        clock.mono += 1_000
+
+        assertTrue(engine.exportSnapshot().entries.single().uncertain)
+        clock.wall = 52_000
+        clock.mono = 12_000
+        assertTrue(engine.stop()!!.uncertain)
     }
 
     @Test
@@ -383,6 +417,12 @@ class TimeTrackingEngineTest {
             entries.firstOrNull { it.endEpochMs == null }
 
         override fun listEntries(): List<TimeEntry> = entries.toList()
+
+        override fun exportSnapshot() = ExportSnapshot(
+            activities.toList(),
+            projects.toList(),
+            entries.toList(),
+        )
 
         override fun switchActiveEntry(
             activityId: Long,

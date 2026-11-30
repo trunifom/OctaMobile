@@ -13,6 +13,7 @@ persönlichen Daten oder vollständigen Gerätekennungen.
 | `OM-TIME-INPUT-*` | Ungültige Tätigkeit, Projekt, Name oder Begründung | Benutzerfreundliche Validierungsnachricht; kein Datenzustand. |
 | `OM-TIME-OVERLAP-*` | Zeitintervalle würden sich überschneiden | Abgelehnt mit Hinweis auf bestehenden Eintrag. |
 | `OM-TIME-DB-*` | SQLite-/Invarianz-/Transaktionsproblem | Sichtbare Meldung; Diagnosecode für Support. |
+| `OM-TIME-EXPORT-*` | Fehler beim Lesen, Erzeugen oder Speichern eines Exports | Sichtbare Meldung; eine angelegte Datei kann unvollständig sein. |
 
 ## Aktuelle Codes
 
@@ -24,7 +25,8 @@ persönlichen Daten oder vollständigen Gerätekennungen.
 | `OM-TIME-INPUT-004` | Laufende Tätigkeit darf nicht archiviert werden. |
 | `OM-TIME-INPUT-005` | Wechsel oder Stopp liegt nicht nach dem Beginn; Eintrag bleibt aktiv, Uhr prüfen. |
 | `OM-TIME-OVERLAP-001` | Neuer oder korrigierter Eintrag überschneidet bestehenden Eintrag. |
-| `OM-TIME-EXPORT-001` | Die gewählte CSV-Zieldatei konnte nicht geöffnet oder gespeichert werden. |
+| `OM-TIME-EXPORT-001` | Dateiauswahl fehlt oder die CSV-Zieldatei konnte nicht geöffnet oder gespeichert werden; Datei gegebenenfalls prüfen/löschen. |
+| `OM-TIME-EXPORT-002` | Exportdaten konnten nicht gelesen oder verarbeitet werden, etwa wegen einer fehlenden Tätigkeits- oder Projektreferenz. |
 | `OM-TIME-DB-001` | Datenbankaktualisierung ohne oder mit ungültigem/fehlendem Migrationspfad. |
 | `OM-TIME-DB-002` | Mehrere aktive Einträge gefunden. |
 | `OM-TIME-DB-003` | Neuer Eintrag konnte nicht eingefügt werden. |

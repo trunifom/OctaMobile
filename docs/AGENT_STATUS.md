@@ -23,7 +23,8 @@ beschreiben Codeänderungen, keine Abnahme.
 | 29.11.2026 22:12 CET | `a5b0e79` | P1 CSV-Android-Export | commit erstellt, nicht Android-verifiziert | SAF-Export, Bestätigungswarnung, UTF-8/BOM und sichtbare Exportfehler committed. Kein Build, kein Testlauf, kein Gerätetest. |
 | 30.11.2026 07:42 CET | `1ae8e1b` | P1-Datenbanksicherheit | commit erstellt, nicht Android-verifiziert | Version-2-Migration für aktive Einträge, transaktionale Idempotenz und Stopp; SQLite-Index und Rollback isoliert mit Node/SQLite geprüft. Android-Instrumentierungstests hinzugefügt, nicht ausgeführt; Gradle-Aufruf scheiterte mangels Java vor Beginn der Tasks. |
 | 30.11.2026 07:49 CET | `7d64753` | P1-Transaktionen | commit erstellt, nicht Android-verifiziert | Überschneidungs- und Archivprüfungen in Transaktionen; Android-Tests für Parallelität und Rollback ergänzt, nicht ausgeführt. |
-| 30.11.2026 | Basis `7d64753`; Commit siehe `git log` | P1-Uhr und Wiederherstellung | entwickelt, nicht Android-verifiziert | Monotone Anzeige für im Prozess gestartete Einträge; bei Prozessneustart oder Uhrabweichung keine verlässliche Dauer und beim Schließen unsicher. Tests hinzugefügt, nicht ausgeführt. |
+| 30.11.2026 07:52 CET | `9d9194e` | P1-Uhr und Wiederherstellung | commit erstellt, nicht Android-verifiziert | Monotone Anzeige für im Prozess gestartete Einträge; bei Prozessneustart oder Uhrabweichung keine verlässliche Dauer und beim Schließen unsicher. Tests hinzugefügt, nicht ausgeführt. |
+| 30.11.2026 07:55 CET; eigener Hash siehe `git log` | Basis `9d9194e` | CSV-Export | entwickelt, nicht Android-verifiziert | Transaktionaler Snapshot inklusive Archivnamen, explizite Referenzfehler, SAF-Ergebnis ohne Activity-Zwischenspeicher, IO-Schreibpfad, Formula-Minderung und Tests. Die verwendeten SELECTs wurden isoliert mit Node/SQLite geprüft; Kotlin/Android wurde dabei nicht ausgeführt. Gradle scheitert vor den Tasks an fehlendem Java. Teil-Dateien und Prozessabbruch bleiben möglich. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach
@@ -51,7 +52,8 @@ beschreiben Codeänderungen, keine Abnahme.
 6. Android-Instrumentierung mit `.\gradlew.bat :app:connectedDebugAndroidTest`
    auf einem geeigneten Gerät ausführen. BLE-Hardware ist dafür nicht nötig.
 7. Uhr-/Neustartlogik, alle Überlappungs- und Änderungsjournalpfade sowie
-   CSV-Sicherheit und Activity-Lebenszyklus vor produktiver Nutzung beheben.
+   CSV-Sicherheit, Provider-Schreibfehler und Activity-/Prozesslebenszyklus
+   vor produktiver Nutzung prüfen und verbleibende Mängel beheben.
 
 ## Offene Entscheidungen
 
