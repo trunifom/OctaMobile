@@ -28,7 +28,7 @@ beschreiben Codeänderungen, keine Abnahme.
 | 30.11.2026 09:13 CET | `a44f761` | Manuelle Änderungen | commit erstellt, nicht Android-verifiziert | CREATE-Journal mit Grund und erneute transaktionale Validierung von Begründung, Intervall und Referenzen; Tests hinzugefügt, nicht ausgeführt. Vorher-/Nachher-Journal bleibt unvollständig. |
 | 30.11.2026 09:15 CET | `f0324aa` | UI-Aktualisierung | commit erstellt, nicht Android-verifiziert | ViewModel-Operationen serialisiert und konsistenter SQLite-Snapshot; Fehler-/Exportmeldungen bleiben erhalten. Coroutine-Tests ergänzt, nicht ausgeführt. |
 | 30.11.2026 09:27 CET | `539127b` | Journal und Migration 1/2→3 | commit erstellt, nicht Android-verifiziert | Versionierte Vorher-/Nachher-Snapshots für neue manuelle Änderungen; Legacy-Journal bleibt unvollständig markiert. Tatsächliche Schema-/Spaltendefinitionen und DDL-Rollback isoliert mit Node/SQLite geprüft; Kotlin/Android- und Migrationstests nicht ausgeführt. |
-| 30.11.2026; Uhrzeit und eigener Hash siehe `git log` | Basis `539127b` | Journal-Seitenzugriff | entwickelt, nicht Android-verifiziert | Eintragsübergreifende Cursor-Seiten auch für gelöschte Einträge; verwendete SQL-Abfragen isoliert mit Node/SQLite geprüft. Android-Testquellen ergänzt, nicht ausgeführt; Journal-Oberfläche fehlt. |
+| 30.11.2026 09:29 CET | `29b7e36` | Journal-Seitenzugriff | commit erstellt, nicht Android-verifiziert | Eintragsübergreifende Cursor-Seiten auch für gelöschte Einträge; verwendete SQL-Abfragen isoliert mit Node/SQLite geprüft. Android-Testquellen ergänzt, nicht ausgeführt; Journal-Oberfläche fehlt. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach
