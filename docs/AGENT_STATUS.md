@@ -21,7 +21,7 @@ beschreiben Codeänderungen, keine Abnahme.
 | 29.11.2026 22:09 CET | `49f359d` | P1 CSV/Migration | commit erstellt, nicht Android-verifiziert | CSV-Domainformatierung, Formula-Injektionsschutz, DST-/Zeitzonentests und konservative Migrationserkennung committed. Kein Build, kein Testlauf, kein Gerätetest. |
 | 29.11.2026 22:10 CET | `49f359d`; neue Änderungen uncommitted | P1 CSV-Android-Export | begonnen, nicht verifiziert | Storage-Acess-Framework-Dateiauswahl, UTF-8/BOM-Ausgabe, Exportwarnung und Erfolgs-/Fehlerstatus ergänzt. Kein Build, kein Testlauf, kein Gerätetest. |
 | 29.11.2026 22:12 CET | `a5b0e79` | P1 CSV-Android-Export | commit erstellt, nicht Android-verifiziert | SAF-Export, Bestätigungswarnung, UTF-8/BOM und sichtbare Exportfehler committed. Kein Build, kein Testlauf, kein Gerätetest. |
-| 30.11.2026 07:42 CET | Basis `0e1d0f4`; Commit dieses Eintrags siehe `git log` | P1-Datenbanksicherheit | Änderungen, nicht Android-verifiziert | Version-2-Migration für aktive Einträge, transaktionale Idempotenz und Stopp; SQLite-Index und Rollback isoliert mit Node/SQLite geprüft. Android-Instrumentierungstests hinzugefügt, nicht ausgeführt. |
+| 30.11.2026 07:42 CET | `1ae8e1b` | P1-Datenbanksicherheit | commit erstellt, nicht Android-verifiziert | Version-2-Migration für aktive Einträge, transaktionale Idempotenz und Stopp; SQLite-Index und Rollback isoliert mit Node/SQLite geprüft. Android-Instrumentierungstests hinzugefügt, nicht ausgeführt; Gradle-Aufruf scheiterte mangels Java vor Beginn der Tasks. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach
