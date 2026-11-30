@@ -27,6 +27,20 @@ einer Tätigkeit kann ein Projekt oder ausdrücklich „Ohne Projekt“ gewählt
 werden. Ist ein ausgewähltes Projekt zwischenzeitlich nicht mehr verfügbar,
 ist vor dem Speichern eine neue Auswahl nötig.
 
+## Einstellungen (experimentell)
+
+Über **Einstellungen → Darstellung** lässt sich „Wie Android“, „Hell“ oder
+„Dunkel“ wählen. „Wie Android“ folgt dem Hell-/Dunkelmodus des Geräts; auf
+unterstützten Geräten bleiben dynamische Android-Farben aktiviert. Die Auswahl
+wird lokal gespeichert und erst nach erfolgreichem Speichern übernommen.
+
+Falls Einstellungen nicht gelesen werden können, erscheint eine Fehlermeldung
+auf der Startseite und im Einstellungsdialog; bis zum erfolgreichen Laden wird
+vorübergehend die Systemdarstellung verwendet. „Erneut laden“ versucht das
+Lesen erneut. Bei einem Speicherfehler bleibt die vorherige angezeigte Auswahl
+bestehen; die gewünschte Auswahl kann erneut versucht werden. Die Einstellung
+und ihr Verhalten nach einem Neustart sind noch nicht auf Android geprüft.
+
 ## Datenspeicherung
 
 Die Arbeitszeitdaten werden lokal in der app-privaten SQLite-Datenbank

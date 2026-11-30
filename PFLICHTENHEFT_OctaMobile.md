@@ -512,6 +512,7 @@ belegt keine allgemeine Android-, Firmware- oder Dauerlauf-Kompatibilität.
 | 30.11.2026 09:27 CET (`539127b`) | Journal-Snapshots und Datenbankmigration 1/2→3 ergänzt. | Neue manuelle Änderungen mit Vorher-/Nachher-Daten; ältere Vermerke nicht nachträglich erfunden. Schema-/Rollback-Prüfung isoliert mit Node/SQLite; Kotlin/Android-Tests und Journal-Oberfläche ausstehend. |
 | 30.11.2026 09:29 CET (`29b7e36`) | Seitenweiser Journalzugriff ergänzt. | Cursor nach Journal-ID berücksichtigt auch gelöschte Einträge. Seitenabfragen isoliert mit Node/SQLite geprüft; Android-Tests und Oberfläche ausstehend. |
 | 30.11.2026 09:36 CET (`5bf44b9`) | Startoberfläche und Projektwahl überarbeitet. | Durchgehend scrollbares Layout, semantische Beschriftungen und stabile Auswahl nach Projekt-ID; feste Primärkontraste rechnerisch geprüft. Compose-Testquellen vorhanden, Android-Build und visuelle Prüfung ausstehend. |
+| 30.11.2026; Uhrzeit und Commit siehe `git log` | Lokale Darstellungseinstellung vorbereitet. | System/Hell/Dunkel mit DataStore und GUI, sichtbaren Lese-/Schreibfehlern sowie Testquellen. Die neue Abhängigkeit, Tests und Android-Ausführung sind mangels Java/SDK ungeprüft. |
 
 Der eigene Hash eines Dokumentationscommits kann nicht Bestandteil dieses
 Commits sein; er wird im nächsten Statusupdate nachgetragen oder ist mit

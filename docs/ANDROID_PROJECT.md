@@ -7,6 +7,7 @@
 - Material 3
 - AndroidX Activity, Lifecycle und ViewModel
 - Kotlin Coroutines
+- Preferences-DataStore 1.1.1 für die experimentelle Darstellungseinstellung
 - SQLite über `SQLiteOpenHelper`
 - JUnit 4 für JVM-Unit-Tests
 - Mindest-API 29
@@ -42,6 +43,7 @@ dynamischen Android-12+-Farben. Die Startansicht zeigt:
 - Journal der letzten Einträge
 - sichtbare Fehlerdialoge
 - Neustart-/Unsicherheitswarnung
+- lokaler Darstellungsmodus „Wie Android“, „Hell“ oder „Dunkel“
 
 Die Oberfläche verwendet deutsche Texte. Rückmeldungen unterscheiden Leere,
 Aktiv, Unsicher und Fehler.

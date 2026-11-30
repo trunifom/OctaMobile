@@ -14,11 +14,15 @@ persönlichen Daten oder vollständigen Gerätekennungen.
 | `OM-TIME-OVERLAP-*` | Zeitintervalle würden sich überschneiden | Abgelehnt mit Hinweis auf bestehenden Eintrag. |
 | `OM-TIME-DB-*` | SQLite-/Invarianz-/Transaktionsproblem | Sichtbare Meldung; Diagnosecode für Support. |
 | `OM-TIME-EXPORT-*` | Fehler beim Lesen, Erzeugen oder Speichern eines Exports | Sichtbare Meldung; eine angelegte Datei kann unvollständig sein. |
+| `OM-SETTINGS-*` | Darstellungseinstellungen können nicht gelesen oder gespeichert werden | Sichtbare Meldung; bestehende Auswahl bleibt bei einem Schreibfehler angezeigt. |
 
 ## Aktuelle Codes
 
 | Code | Bedeutung |
 |---|---|
+| `OM-SETTINGS-001` | Darstellungseinstellungen konnten nicht gelesen werden; erneutes Laden ist möglich. |
+| `OM-SETTINGS-002` | Gespeicherter Darstellungswert hat einen unbekannten Wert oder falschen Datentyp. |
+| `OM-SETTINGS-003` | Eine Änderung der Darstellungseinstellung konnte nicht gespeichert werden. |
 | `OM-TIME-INPUT-001` | Ungültige oder unbekannte Eingabe. |
 | `OM-TIME-INPUT-002` | Korrekturbegründung zu kurz. |
 | `OM-TIME-INPUT-003` | Korrekturbegründung zu lang. |

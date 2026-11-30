@@ -49,6 +49,7 @@ class TrackingOverviewTest {
     @Test
     fun narrow_large_text_layout_keeps_actions_and_sections_reachable() {
         var startedId: Long? = null
+        var settingsOpened = false
         val state = TimeTrackingUiState(
             activities = listOf(Activity(id = 1, name = "Entwicklung mit langem Namen")),
             projects = listOf(Project(id = 2, name = "Projekt Nord")),
@@ -68,6 +69,8 @@ class TrackingOverviewTest {
                             onCreateActivity = {},
                             onCreateProject = {},
                             onRequestExport = {},
+                            onOpenSettings = { settingsOpened = true },
+                            settingsError = null,
                             onDismissExportStatus = {},
                             onStart = { startedId = it },
                             onStop = {},
@@ -81,6 +84,9 @@ class TrackingOverviewTest {
 
         compose.onNodeWithTag("tracking-overview").performScrollToNode(hasText("CSV exportieren"))
         compose.onNodeWithText("CSV exportieren").assertIsDisplayed()
+        compose.onNodeWithTag("tracking-overview").performScrollToNode(hasText("Einstellungen"))
+        compose.onNodeWithText("Einstellungen").performClick()
+        compose.runOnIdle { assertTrue(settingsOpened) }
         val start = "Tätigkeit Entwicklung mit langem Namen starten"
         compose.onNodeWithTag("tracking-overview").performScrollToNode(hasContentDescription(start))
         compose.onNodeWithContentDescription(start).assertIsDisplayed().performClick()
@@ -107,6 +113,8 @@ class TrackingOverviewTest {
                     onCreateActivity = {},
                     onCreateProject = {},
                     onRequestExport = {},
+                    onOpenSettings = {},
+                    settingsError = null,
                     onDismissExportStatus = {},
                     onStart = {},
                     onStop = {},

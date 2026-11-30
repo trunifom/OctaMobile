@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.octamobile.data.OctaDatabase
+import app.octamobile.data.AppearanceMode
+import app.octamobile.data.appearanceSettingsRepository
 import app.octamobile.domain.Activity
 import app.octamobile.domain.ActiveRecoveryStatus
 import app.octamobile.domain.Clock
@@ -63,6 +66,8 @@ import app.octamobile.domain.TimeTrackingEngine
 import app.octamobile.domain.InvalidInputException
 import app.octamobile.domain.OctaTimeException
 import app.octamobile.ui.theme.OctaMobileTheme
+import app.octamobile.ui.settings.AppearanceSettingsDialog
+import app.octamobile.ui.settings.AppearanceSettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -269,6 +274,14 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )[TimeTrackingViewModel::class.java]
+        val settingsViewModel = ViewModelProvider(
+            this,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    AppearanceSettingsViewModel(appearanceSettingsRepository(applicationContext)) as T
+            },
+        )[AppearanceSettingsViewModel::class.java]
         createCsvDocument = registerForActivityResult(
             ActivityResultContracts.CreateDocument("text/csv"),
         ) { uri ->
@@ -276,10 +289,18 @@ class MainActivity : ComponentActivity() {
             else viewModel.exportCsv(applicationContext.contentResolver, uri)
         }
         setContent {
-            OctaMobileTheme {
+            val settings by settingsViewModel.state.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (settings.mode) {
+                AppearanceMode.DARK -> true
+                AppearanceMode.LIGHT -> false
+                AppearanceMode.SYSTEM, null -> systemDark
+            }
+            OctaMobileTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     StartScreen(
                         viewModel = viewModel,
+                        settingsViewModel = settingsViewModel,
                         onRequestCsvExport = {
                             try {
                                 createCsvDocument.launch("octamobile-${System.currentTimeMillis()}.csv")
@@ -297,12 +318,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun StartScreen(
     viewModel: TimeTrackingViewModel,
+    settingsViewModel: AppearanceSettingsViewModel,
     onRequestCsvExport: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val settings by settingsViewModel.state.collectAsState()
     var showActivityDialog by rememberSaveable { mutableStateOf(false) }
     var showProjectDialog by rememberSaveable { mutableStateOf(false) }
     var showExportWarning by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(viewModel.wallTime()) }
     var monotonicNow by remember { mutableStateOf(viewModel.monotonicTime()) }
 
@@ -331,12 +355,23 @@ private fun StartScreen(
         onCreateActivity = { showActivityDialog = true },
         onCreateProject = { showProjectDialog = true },
         onRequestExport = { showExportWarning = true },
+        onOpenSettings = { showSettings = true },
+        settingsError = settings.error,
         onDismissExportStatus = viewModel::clearExportStatus,
         onStart = viewModel::switchTo,
         onStop = viewModel::stop,
         onArchiveActivity = viewModel::archiveActivity,
         onArchiveProject = viewModel::archiveProject,
     )
+
+    if (showSettings) {
+        AppearanceSettingsDialog(
+            state = settings,
+            onSelect = settingsViewModel::select,
+            onRetry = settingsViewModel::reload,
+            onDismiss = { showSettings = false },
+        )
+    }
 
     if (showProjectDialog) {
         NameDialog(
@@ -394,6 +429,8 @@ internal fun TrackingOverview(
     onCreateActivity: () -> Unit,
     onCreateProject: () -> Unit,
     onRequestExport: () -> Unit,
+    onOpenSettings: () -> Unit,
+    settingsError: String?,
     onDismissExportStatus: () -> Unit,
     onStart: (Long) -> Unit,
     onStop: () -> Unit,
@@ -413,6 +450,14 @@ internal fun TrackingOverview(
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Text("Lokale Zeiterfassung", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        settingsError?.let { error ->
+            item(key = "settings-error") {
+                Column {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onOpenSettings) { Text("Einstellungen prüfen") }
+                }
             }
         }
         item(key = "active") {
@@ -438,6 +483,9 @@ internal fun TrackingOverview(
                     enabled = !state.exportInProgress,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("CSV exportieren") }
+                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("Einstellungen")
+                }
             }
         }
         state.exportStatus?.let { status ->

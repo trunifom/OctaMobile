@@ -177,6 +177,26 @@ Farben, andere Farbkombinationen, TalkBack, große Schrift und kleine Displays
 müssen auf Android geprüft werden. Compose-Instrumentierungstests sind als
 Testquelle vorhanden, wurden aber nicht ausgeführt.
 
+## Darstellungseinstellung
+
+`AppearanceSettingsRepository` kapselt eine lokal gespeicherte Präferenz.
+Der Android-Adapter verwendet einen pro Prozess gemeinsam verwendeten
+Preferences-DataStore (`appearance_settings`), dessen Abhängigkeit in der
+App-Gradle-Datei festgelegt ist. Fehlt der Schlüssel, gilt `SYSTEM`; ein
+unbekannter Wert oder falscher Typ wird als Fehler behandelt. Das ViewModel
+liest beim Start und übernimmt eine Änderung erst nach erfolgreichem
+DataStore-Schreiben. Fehler werden ohne interne Details angezeigt; bei
+unbekanntem Anfangszustand wird vorübergehend das Systemtheme verwendet.
+Ein erneutes Laden oder eine ausdrückliche neue Auswahl ist möglich; defekte
+Dateien werden nicht automatisch gelöscht. Während einer Operation sind
+weitere Auswahlaktionen deaktiviert.
+
+Die drei Modi steuern nur Hell-/Dunkelwahl. Dynamische Android-Farben bleiben
+auf unterstützten Geräten wie bisher aktiv. Der aktuelle Implementierungsweg
+nimmt einen einzigen UI-Prozess und keine externen Schreibzugriffe an; er
+beobachtet spätere Änderungen anderer Prozesse nicht. JVM- und Compose-Tests
+für Speicherung, Fehler und Auswahl sind hinzugefügt, aber nicht ausgeführt.
+
 ## Noch nicht implementiert
 
 - Android-Migrationstests und weitere Migrationspfade
