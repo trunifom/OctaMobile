@@ -114,6 +114,9 @@ class TimeTrackingEngine(
         if (existing.endEpochMs == null) {
             throw InvalidInputException("Ein laufender Eintrag kann so nicht korrigiert werden.")
         }
+        if (endEpochMs == null) {
+            throw InvalidInputException("Ein korrigierter Eintrag muss ein Ende haben.")
+        }
         store.getActivity(activityId)
             ?: throw InvalidInputException("Die gewählte Tätigkeit existiert nicht.")
         val validation = TimeRules.validateInterval(

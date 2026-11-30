@@ -1,0 +1,93 @@
+package app.octamobile.data
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.octamobile.domain.Activity
+import app.octamobile.domain.InvalidInputException
+import app.octamobile.domain.TimeEntry
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class OctaDatabaseTransactionTest {
+    private lateinit var store: OctaDatabase
+
+    @Before
+    fun setUp() {
+        store = OctaDatabase(ApplicationProvider.getApplicationContext(), null)
+    }
+
+    @After
+    fun tearDown() {
+        store.close()
+    }
+
+    @Test
+    fun parallelIdenticalStartsCreateOnlyOneEntry() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val results = (1..2).map {
+                executor.submit<Long> {
+                    ready.countDown()
+                    check(start.await(5, TimeUnit.SECONDS))
+                    store.switchActiveEntry(activity, null, 1000, 1000).id
+                }
+            }
+            check(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            assertEquals(results[0].get(5, TimeUnit.SECONDS), results[1].get(5, TimeUnit.SECONDS))
+            assertEquals(1, store.listEntries().size)
+        } finally {
+            start.countDown()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun failureInNewEntryInsertionRollsBackClosingPreviousEntry() {
+        val first = store.insertActivity(Activity(name = "A"))
+        val second = store.insertActivity(Activity(name = "B"))
+        val active = store.switchActiveEntry(first, null, 1000, 1000)
+        store.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_new BEFORE INSERT ON time_entries BEGIN SELECT RAISE(ABORT, 'test'); END",
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            store.switchActiveEntry(second, null, 2000, 2000)
+        }
+        assertEquals(active.id, store.getActiveEntry()?.id)
+        assertNull(store.getActiveEntry()?.endEpochMs)
+        assertEquals(1, store.listEntries().size)
+    }
+
+    @Test
+    fun overlappingManualEntryIsRejectedWithoutChangingExistingEntries() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000))
+
+        assertThrows(InvalidInputException::class.java) {
+            store.insertEntry(TimeEntry(activityId = activity, projectId = null, startEpochMs = 1500, endEpochMs = 3000))
+        }
+        assertEquals(1, store.listEntries().size)
+    }
+
+    @Test
+    fun archivingActiveActivityIsRejectedInTransaction() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        store.switchActiveEntry(activity, null, 1000, 1000)
+
+        assertThrows(InvalidInputException::class.java) { store.archiveActivity(activity) }
+        assertEquals(false, store.getActivity(activity)?.archived)
+    }
+}

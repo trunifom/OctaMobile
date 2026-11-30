@@ -12,10 +12,10 @@ import app.octamobile.domain.TimeEntry
 import app.octamobile.domain.TimeRules
 import app.octamobile.domain.InvalidInputException
 
-class OctaDatabase(context: Context) :
+class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
     SQLiteOpenHelper(
         context.applicationContext,
-        DATABASE_NAME,
+        databaseName,
         null,
         DATABASE_VERSION,
     ),
@@ -225,6 +225,7 @@ class OctaDatabase(context: Context) :
             }
         }
 
+        rejectOverlap(wallNow, null, active?.id)
         val values = ContentValues().apply {
             put("activity_id", activityId)
             put("project_id", projectId)
@@ -277,14 +278,22 @@ class OctaDatabase(context: Context) :
     }
 
     override fun archiveActivity(id: Long) {
-        val rows = writableDatabase.update(
-            "activities",
-            ContentValues().apply { put("archived", 1) },
-            "id=?",
-            arrayOf(id.toString()),
-        )
-        if (rows != 1) {
-            throw IllegalStateException("OM-TIME-DB-009: Tätigkeit konnte nicht archiviert werden.")
+        writableDatabase.runInTransaction {
+            if (getActiveEntry()?.activityId == id) {
+                throw InvalidInputException(
+                    "Eine laufende Tätigkeit muss zuerst gestoppt werden.",
+                    "OM-TIME-INPUT-004",
+                )
+            }
+            val rows = update(
+                "activities",
+                ContentValues().apply { put("archived", 1) },
+                "id=?",
+                arrayOf(id.toString()),
+            )
+            if (rows != 1) {
+                throw IllegalStateException("OM-TIME-DB-009: Tätigkeit konnte nicht archiviert werden.")
+            }
         }
     }
 
@@ -302,18 +311,7 @@ class OctaDatabase(context: Context) :
 
     override fun insertEntry(entry: TimeEntry): TimeEntry =
         writableDatabase.runInTransaction {
-            val activeCount = rawQuery(
-                "SELECT COUNT(*) FROM time_entries WHERE end_epoch_ms IS NULL",
-                null,
-            ).use { cursor ->
-                cursor.moveToFirst()
-                cursor.getInt(0)
-            }
-            if (entry.endEpochMs == null && activeCount > 0) {
-                throw IllegalStateException(
-                    "OM-TIME-DB-011: Ein weiterer aktiver Eintrag wäre eine Überschneidung.",
-                )
-            }
+            rejectOverlap(entry.startEpochMs, entry.endEpochMs)
             val values = entryValues(entry)
             val id = insert("time_entries", null, values)
             if (id < 1) {
@@ -335,19 +333,10 @@ class OctaDatabase(context: Context) :
     ): TimeEntry = writableDatabase.runInTransaction {
         val existing = getEntryById(id)
             ?: throw IllegalStateException("OM-TIME-DB-013: Eintrag wurde nicht gefunden.")
-        val overlap = listEntries().any { other ->
-            other.id != id && app.octamobile.domain.TimeRules.intervalsOverlap(
-                startEpochMs,
-                endEpochMs,
-                other.startEpochMs,
-                other.endEpochMs,
-            )
+        if (existing.endEpochMs == null || endEpochMs == null) {
+            throw InvalidInputException("Laufende Einträge können nicht so korrigiert werden.")
         }
-        if (overlap) {
-            throw IllegalStateException(
-                "OM-TIME-DB-014: Korrektur würde Zeiteinträge überschneiden.",
-            )
-        }
+        rejectOverlap(startEpochMs, endEpochMs, id)
         val corrected = existing.copy(
             activityId = activityId,
             projectId = projectId,
@@ -451,6 +440,19 @@ class OctaDatabase(context: Context) :
 
     private fun android.database.Cursor.getIfNotNull(index: Int): Long? =
         if (isNull(index)) null else getLong(index)
+
+    private fun rejectOverlap(start: Long, end: Long?, excludedId: Long? = null) {
+        if (listEntries().any {
+                it.id != excludedId &&
+                    TimeRules.intervalsOverlap(start, end, it.startEpochMs, it.endEpochMs)
+            }
+        ) {
+            throw InvalidInputException(
+                "Der Zeitraum überschneidet sich mit bestehender Erfassung.",
+                "OM-TIME-OVERLAP-001",
+            )
+        }
+    }
 
     private fun entryValues(entry: TimeEntry): ContentValues =
         ContentValues().apply {

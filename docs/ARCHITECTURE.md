@@ -64,9 +64,14 @@ löscht diese nicht. Start/Wechsel und Stopp prüfen den aktiven Eintrag in der
 Transaktion erneut. Zeitpunkte vor oder gleich dem Start werden abgelehnt.
 Die Migration muss noch auf Android geprüft werden.
 
+Manuelles Einfügen, Korrektur und Start prüfen Überschneidungen innerhalb der
+Schreibtransaktion. Das Archivieren prüft dort erneut auf einen aktiven Eintrag.
+Android-Integrationstests für Parallelität, Rollback und Überschneidungen sind
+vorhanden, aber noch nicht ausgeführt.
+
 Offen: Eine bootübergreifend sichere Uhr- und Wiederherstellungslogik,
-Überlappungsprüfung für alle Schreibpfade, ein vollständiges Änderungsjournal,
-und Synchronisierung der übrigen Operationen. Die UI berechnet die laufende
+vollständige Eingabevalidierung direkt an allen Store-Grenzen, ein vollständiges
+Änderungsjournal und Synchronisierung der übrigen Operationen. Die UI berechnet die laufende
 Dauer derzeit aus der Wanduhr. Der CSV-Export liest nur nicht archivierte
 Namen und ist bei Activity-Neustart und Schreibfehlern nicht robust. Daher ist
 die App derzeit nicht für echte Zeitdaten geeignet.
