@@ -31,6 +31,7 @@ beschreiben Codeänderungen, keine Abnahme.
 | 30.11.2026 09:29 CET | `29b7e36` | Journal-Seitenzugriff | commit erstellt, nicht Android-verifiziert | Eintragsübergreifende Cursor-Seiten auch für gelöschte Einträge; verwendete SQL-Abfragen isoliert mit Node/SQLite geprüft. Android-Testquellen ergänzt, nicht ausgeführt; Journal-Oberfläche fehlt. |
 | 30.11.2026 09:36 CET | `5bf44b9` | Startoberfläche | commit erstellt, nicht Android-verifiziert | Gemeinsames Scrolllayout, Statuskarte, Screenreader-Beschriftungen, stabile Projektwahl und verbesserter Dunkelkontrast. Kontrast der festen Primärfarbpaare mit Node berechnet; Compose-Tests ergänzt, Gradle-Tasks mangels Java nicht gestartet. |
 | 30.11.2026 10:18:37 CET | `4a1566e` | Darstellungseinstellung | commit erstellt, nicht Android-verifiziert | System/Hell/Dunkel per DataStore und GUI, explizite Lese-/Schreibfehler und Testquellen. Neue Gradle-Abhängigkeit noch nicht aufgelöst; Gradle-Aufruf scheiterte vor den Tasks mangels Java. |
+| 30.11.2026 12:07 CET | `6de1398` (HEAD bei Einrichtung) | GitHub-Verbindung | lokal eingerichtet | `origin` auf das vom Nutzer angegebene Repository gesetzt; `git ls-remote --symref origin` erfolgreich ohne Referenzen. Kein Push; Schreibzugriff ungeprüft. Remote-Konfiguration ist nicht Teil eines Commits. |
 
 > Bei jeder neuen Agentensitzung zuerst `git status`, `git log -1`, Buildstatus,
 > Dokumentstatus und dieses Dokument lesen. Ein Eintrag darf erst nach

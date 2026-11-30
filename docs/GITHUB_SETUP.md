@@ -1,9 +1,9 @@
 # OctaMobile - GitHub-Repository-Vorbereitung
 
-**Stand:** 29.11.2026
+**Stand:** 30.11.2026
 
-Das GitHub-Repository wurde noch nicht angelegt. Es darf kein Remote oder Push
-ohne ausdrückliche Freigabe des Nutzers eingerichtet werden.
+Das lokale Repository ist mit dem vom Nutzer angegebenen GitHub-Repository
+verbunden. Pushes führt ausschließlich der Nutzer selbst aus.
 
 ## Empfohlene Repository-Information
 
@@ -45,7 +45,24 @@ ohne ausdrückliche Freigabe des Nutzers eingerichtet werden.
 - `bug`
 - `documentation`
 
-## Kein aktueller Remote
+## Verbindung und erster Push
 
-Das Repository hat laut aktueller Prüfung keinen GitHub-Remote und wurde nicht
-gepusht. Eine spätere Anlage/Veröffentlichung erfordert eigene Freigabe.
+Am 30.11.2026 wurde lokal der Remote `origin` mit
+`https://github.com/trunifom/OctaMobile.git` eingerichtet. Eine lesende
+Abfrage mit `git ls-remote --symref origin` war erfolgreich und lieferte keine
+Referenzen. Der Schreibzugriff wurde nicht geprüft; es wurde nichts gepusht.
+Die Remote-Konfiguration liegt in der lokalen Git-Konfiguration und wird nicht
+mit Commits übertragen.
+
+Der lokale Branch heißt `master` und hat noch keinen Upstream. Wenn der Nutzer
+den ersten Push selbst ausführen möchte, kann er nach Prüfung des Repositorys
+und seiner Zugangsdaten folgenden Befehl verwenden:
+
+```powershell
+git push -u origin master
+```
+
+Dieser Befehl erstellt bei leerem Remote den Branch `master` und richtet
+dessen Upstream ein. Falls auf GitHub inzwischen Inhalte angelegt wurden,
+zuerst deren Verlauf prüfen und nicht erzwingen. `git remote -v` und
+`git status -sb` zeigen die lokale Verbindung und den Branchstatus.
