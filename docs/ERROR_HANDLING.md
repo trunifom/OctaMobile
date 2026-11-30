@@ -46,3 +46,4 @@ persönlichen Daten oder vollständigen Gerätekennungen.
 | `OM-TIME-DB-017` | Laufender Eintrag darf nicht gelöscht werden. |
 | `OM-TIME-DB-018` | Eintrag konnte nicht gelöscht werden. |
 | `OM-TIME-DB-019` | Änderungsjournal konnte nicht gespeichert werden. |
+| `OM-TIME-DB-020` | Ein versionierter Änderungsnachweis enthält fehlende, ungültige oder widersprüchliche Snapshotdaten. |

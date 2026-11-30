@@ -11,6 +11,7 @@ import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
 import app.octamobile.domain.TimeRules
 import app.octamobile.domain.InvalidInputException
+import app.octamobile.domain.OctaTimeException
 
 class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
     SQLiteOpenHelper(
@@ -22,7 +23,7 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
     TimeTrackingStore {
 
     companion object {
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
         const val DATABASE_NAME = "octamobile.db"
     }
 
@@ -78,16 +79,17 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
             )
             """.trimIndent(),
         )
+        addJournalSnapshotColumns(db)
         db.execSQL("CREATE INDEX idx_entry_changes_entry ON entry_changes(entry_id)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion >= newVersion) {
+        if (oldVersion < 1 || oldVersion >= newVersion || newVersion > DATABASE_VERSION) {
             throw IllegalStateException(
                 "OM-TIME-DB-001: Ungültige Datenbankmigration von $oldVersion zu $newVersion.",
             )
         }
-        if (oldVersion == 1 && newVersion == 2) {
+        if (oldVersion == 1) {
             val activeCount = db.rawQuery(
                 "SELECT COUNT(*) FROM time_entries WHERE end_epoch_ms IS NULL",
                 null,
@@ -104,11 +106,31 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
             db.execSQL(
                 "CREATE UNIQUE INDEX idx_time_entries_one_active ON time_entries((1)) WHERE end_epoch_ms IS NULL",
             )
-        } else {
-            throw IllegalStateException(
-                "OM-TIME-DB-001: Keine Migration von Datenbankversion $oldVersion zu $newVersion.",
-            )
         }
+        if (oldVersion < 3 && newVersion >= 3) {
+            addJournalSnapshotColumns(db)
+        }
+    }
+
+    private fun addJournalSnapshotColumns(db: SQLiteDatabase) {
+        val columns = listOf(
+            "snapshot_version INTEGER NOT NULL DEFAULT 0",
+            "before_activity_id INTEGER",
+            "before_project_id INTEGER",
+            "before_start_epoch_ms INTEGER",
+            "before_start_mono_ms INTEGER",
+            "before_end_epoch_ms INTEGER",
+            "before_source TEXT",
+            "before_uncertain INTEGER",
+            "after_activity_id INTEGER",
+            "after_project_id INTEGER",
+            "after_start_epoch_ms INTEGER",
+            "after_start_mono_ms INTEGER",
+            "after_end_epoch_ms INTEGER",
+            "after_source TEXT",
+            "after_uncertain INTEGER",
+        )
+        columns.forEach { column -> db.execSQL("ALTER TABLE entry_changes ADD COLUMN $column") }
     }
 
     override fun insertActivity(activity: Activity): Long {
@@ -343,8 +365,9 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
                     "OM-TIME-DB-012: Manueller Eintrag konnte nicht gespeichert werden.",
                 )
             }
-            insertEntryChange(id, changedAtEpochMs, "CREATE", reason.trim(), null, null)
-            entry.copy(id = id)
+            val created = entry.copy(id = id)
+            insertEntryChange(id, changedAtEpochMs, "CREATE", reason.trim(), null, created)
+            created
         }
 
     override fun correctEntry(
@@ -387,8 +410,8 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
             changedAtEpochMs = changedAtEpochMs,
             changeType = "CORRECT",
             reason = reason.trim(),
-            previousStart = existing.startEpochMs,
-            previousEnd = existing.endEpochMs,
+            before = existing,
+            after = corrected,
         )
         corrected
     }
@@ -408,8 +431,8 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
                 changedAtEpochMs = changedAtEpochMs,
                 changeType = "DELETE",
                 reason = reason.trim(),
-                previousStart = existing.startEpochMs,
-                previousEnd = existing.endEpochMs,
+                before = existing,
+                after = null,
             )
             val rows = delete("time_entries", "id=?", arrayOf(id.toString()))
             if (rows != 1) {
@@ -422,20 +445,36 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
 
     override fun listEntryChanges(entryId: Long): List<EntryChange> =
         readableDatabase.rawQuery(
-            "SELECT id,entry_id,changed_at_epoch_ms,change_type,reason,previous_start_epoch_ms,previous_end_epoch_ms FROM entry_changes WHERE entry_id=? ORDER BY changed_at_epoch_ms DESC",
+            "SELECT * FROM entry_changes WHERE entry_id=? ORDER BY changed_at_epoch_ms DESC, id DESC",
             arrayOf(entryId.toString()),
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
+                    val entryIdValue = cursor.getLong(cursor.getColumnIndexOrThrow("entry_id"))
+                    val type = cursor.getString(cursor.getColumnIndexOrThrow("change_type"))
+                    val version = cursor.getInt(cursor.getColumnIndexOrThrow("snapshot_version"))
+                    if (version !in 0..1) throw invalidJournalSnapshot()
+                    val before = if (version == 1) readJournalSnapshot(cursor, "before", entryIdValue) else null
+                    val after = if (version == 1) readJournalSnapshot(cursor, "after", entryIdValue) else null
+                    if (version == 1 && when (type) {
+                            "CREATE" -> before != null || after == null
+                            "CORRECT" -> before == null || after == null
+                            "DELETE" -> before == null || after != null
+                            else -> true
+                        }
+                    ) throw invalidJournalSnapshot()
                     add(
                         EntryChange(
-                            id = cursor.getLong(0),
-                            entryId = cursor.getLong(1),
-                            changedAtEpochMs = cursor.getLong(2),
-                            changeType = cursor.getString(3),
-                            reason = cursor.getString(4),
-                            previousStartEpochMs = cursor.getIfNotNull(5),
-                            previousEndEpochMs = cursor.getIfNotNull(6),
+                            id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
+                            entryId = entryIdValue,
+                            changedAtEpochMs = cursor.getLong(cursor.getColumnIndexOrThrow("changed_at_epoch_ms")),
+                            changeType = type,
+                            reason = cursor.getString(cursor.getColumnIndexOrThrow("reason")),
+                            previousStartEpochMs = cursor.getIfNotNull(cursor.getColumnIndexOrThrow("previous_start_epoch_ms")),
+                            previousEndEpochMs = cursor.getIfNotNull(cursor.getColumnIndexOrThrow("previous_end_epoch_ms")),
+                            snapshotVersion = version,
+                            before = before,
+                            after = after,
                         ),
                     )
                 }
@@ -468,6 +507,36 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
 
     private fun android.database.Cursor.getIfNotNull(index: Int): Long? =
         if (isNull(index)) null else getLong(index)
+
+    private fun invalidJournalSnapshot() =
+        OctaTimeException("OM-TIME-DB-020", "Ein Änderungsnachweis ist unvollständig oder ungültig.")
+
+    private fun readJournalSnapshot(cursor: android.database.Cursor, prefix: String, entryId: Long): TimeEntry? {
+        fun index(field: String) = cursor.getColumnIndexOrThrow("${prefix}_$field")
+        val activityIndex = index("activity_id")
+        val fields = listOf("project_id", "start_epoch_ms", "start_mono_ms", "end_epoch_ms", "source", "uncertain")
+        if (cursor.isNull(activityIndex)) {
+            if (fields.any { !cursor.isNull(index(it)) }) throw invalidJournalSnapshot()
+            return null
+        }
+        val start = cursor.getIfNotNull(index("start_epoch_ms")) ?: throw invalidJournalSnapshot()
+        val sourceIndex = index("source")
+        if (cursor.isNull(sourceIndex)) throw invalidJournalSnapshot()
+        val source = EntrySource.entries.firstOrNull { it.name == cursor.getString(sourceIndex) }
+            ?: throw invalidJournalSnapshot()
+        val uncertain = cursor.getIfNotNull(index("uncertain")) ?: throw invalidJournalSnapshot()
+        if (uncertain !in 0L..1L) throw invalidJournalSnapshot()
+        return TimeEntry(
+            id = entryId,
+            activityId = cursor.getLong(activityIndex),
+            projectId = cursor.getIfNotNull(index("project_id")),
+            startEpochMs = start,
+            startMonoMs = cursor.getIfNotNull(index("start_mono_ms")),
+            endEpochMs = cursor.getIfNotNull(index("end_epoch_ms")),
+            source = source,
+            uncertain = uncertain == 1L,
+        )
+    }
 
     private fun validateManualEntry(
         activityId: Long,
@@ -524,16 +593,19 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
         changedAtEpochMs: Long,
         changeType: String,
         reason: String,
-        previousStart: Long?,
-        previousEnd: Long?,
+        before: TimeEntry?,
+        after: TimeEntry?,
     ) {
         val values = ContentValues().apply {
             put("entry_id", entryId)
             put("changed_at_epoch_ms", changedAtEpochMs)
             put("change_type", changeType)
             put("reason", reason)
-            if (previousStart == null) putNull("previous_start_epoch_ms") else put("previous_start_epoch_ms", previousStart)
-            if (previousEnd == null) putNull("previous_end_epoch_ms") else put("previous_end_epoch_ms", previousEnd)
+            if (before == null) putNull("previous_start_epoch_ms") else put("previous_start_epoch_ms", before.startEpochMs)
+            if (before?.endEpochMs == null) putNull("previous_end_epoch_ms") else put("previous_end_epoch_ms", before.endEpochMs)
+            put("snapshot_version", 1)
+            putJournalSnapshot("before", before)
+            putJournalSnapshot("after", after)
         }
         val id = writableDatabase.insert("entry_changes", null, values)
         if (id < 1) {
@@ -541,6 +613,17 @@ class OctaDatabase(context: Context, databaseName: String? = DATABASE_NAME) :
                 "OM-TIME-DB-019: Änderungsnachweis konnte nicht gespeichert werden.",
             )
         }
+    }
+
+    private fun ContentValues.putJournalSnapshot(prefix: String, entry: TimeEntry?) {
+        if (entry == null) return
+        put("${prefix}_activity_id", entry.activityId)
+        if (entry.projectId == null) putNull("${prefix}_project_id") else put("${prefix}_project_id", entry.projectId)
+        put("${prefix}_start_epoch_ms", entry.startEpochMs)
+        if (entry.startMonoMs == null) putNull("${prefix}_start_mono_ms") else put("${prefix}_start_mono_ms", entry.startMonoMs)
+        if (entry.endEpochMs == null) putNull("${prefix}_end_epoch_ms") else put("${prefix}_end_epoch_ms", entry.endEpochMs)
+        put("${prefix}_source", entry.source.name)
+        put("${prefix}_uncertain", if (entry.uncertain) 1 else 0)
     }
 
     private inline fun <T> SQLiteDatabase.runInTransaction(block: SQLiteDatabase.() -> T): T {

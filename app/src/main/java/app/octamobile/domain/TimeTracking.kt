@@ -38,6 +38,9 @@ data class EntryChange(
     val reason: String,
     val previousStartEpochMs: Long?,
     val previousEndEpochMs: Long?,
+    val snapshotVersion: Int = 0,
+    val before: TimeEntry? = null,
+    val after: TimeEntry? = null,
 )
 
 enum class EntrySource {

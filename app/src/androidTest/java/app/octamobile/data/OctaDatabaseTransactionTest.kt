@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.octamobile.domain.Activity
 import app.octamobile.domain.InvalidInputException
+import app.octamobile.domain.EntrySource
+import app.octamobile.domain.OctaTimeException
 import app.octamobile.domain.Project
 import app.octamobile.domain.TimeEntry
 import org.junit.After
@@ -123,7 +125,69 @@ class OctaDatabaseTransactionTest {
         assertEquals("Nachtrag", change.reason)
         assertEquals(3000L, change.changedAtEpochMs)
         assertNull(change.previousStartEpochMs)
+        assertEquals(1, change.snapshotVersion)
+        assertNull(change.before)
+        assertEquals(entry, change.after)
         assertEquals(entry, store.listEntries().single())
+    }
+
+    @Test
+    fun correctionAndDeletionPreserveFullBeforeAndAfterSnapshots() {
+        val project = store.insertProject(Project(name = "P"))
+        val originalActivity = store.insertActivity(Activity(name = "A", projectId = project))
+        val nextActivity = store.insertActivity(Activity(name = "B"))
+        val entry = store.insertEntry(
+            TimeEntry(
+                activityId = originalActivity,
+                projectId = project,
+                startEpochMs = 1000,
+                startMonoMs = 123,
+                endEpochMs = 2000,
+                source = EntrySource.CUBE,
+                uncertain = true,
+            ),
+            "Nachtrag",
+            3000,
+        )
+        val corrected = store.correctEntry(entry.id, nextActivity, null, 1100, 2100, "Korrektur", 4000)
+        store.deleteEntry(entry.id, "Löschung", 4000)
+
+        val changes = store.listEntryChanges(entry.id)
+        assertEquals(listOf("DELETE", "CORRECT", "CREATE"), changes.map { it.changeType })
+        assertEquals(corrected, changes[0].before)
+        assertNull(changes[0].after)
+        assertEquals(entry, changes[1].before)
+        assertEquals(corrected, changes[1].after)
+        assertEquals(1000L, changes[1].previousStartEpochMs)
+        assertNull(changes[2].before)
+        assertEquals(entry, changes[2].after)
+        assertEquals(0, store.listEntries().size)
+    }
+
+    @Test
+    fun corruptSnapshotIsReportedInsteadOfReconstructed() {
+        val activity = store.insertActivity(Activity(name = "A"))
+        val entry = store.insertEntry(
+            TimeEntry(activityId = activity, projectId = null, startEpochMs = 1000, endEpochMs = 2000),
+            "Nachtrag",
+            3000,
+        )
+        store.writableDatabase.execSQL("UPDATE entry_changes SET after_source='UNKNOWN' WHERE entry_id=?", arrayOf(entry.id))
+        val error = assertThrows(OctaTimeException::class.java) { store.listEntryChanges(entry.id) }
+        assertEquals("OM-TIME-DB-020", error.code)
+    }
+
+    @Test
+    fun legacyJournalDoesNotInventMissingSnapshots() {
+        store.writableDatabase.execSQL(
+            "INSERT INTO entry_changes(entry_id,changed_at_epoch_ms,change_type,reason,previous_start_epoch_ms,previous_end_epoch_ms) VALUES(7,3000,'CORRECT','Grund',1000,2000)",
+        )
+        val change = store.listEntryChanges(7).single()
+        assertEquals(0, change.snapshotVersion)
+        assertEquals(1000L, change.previousStartEpochMs)
+        assertEquals(2000L, change.previousEndEpochMs)
+        assertNull(change.before)
+        assertNull(change.after)
     }
 
     @Test

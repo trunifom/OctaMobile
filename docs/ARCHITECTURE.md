@@ -46,7 +46,7 @@ Angestrebte Invarianten (P1 ist noch nicht vollständig abgesichert):
 
 ## Persistenz
 
-Version 2 des Datenmodells enthält:
+Version 3 des Datenmodells enthält:
 
 - `activities`
 - `projects`
@@ -56,7 +56,12 @@ Version 2 des Datenmodells enthält:
 `time_entries` speichert Start als UTC-Millis, optional monotone Millisekunden,
 Ende, Quelle, Unsicherheitsmarker und optionales Projekt. `entry_changes`
 bewahrt Änderungszeitpunkt, Typ, Begründung und bei Korrektur/Löschung die
-vorherigen Zeitgrenzen; weitere Vorher-/Nachher-Felder fehlen noch.
+vorherigen Zeitgrenzen. Neue manuelle Journalvermerke enthalten zusätzlich
+versionierte Vorher-/Nachher-Snapshots aller Zeiteintragsfelder: `CREATE`
+hat nur Nachher-, `CORRECT` beide und `DELETE` nur Vorherdaten. Beim Löschen
+bleibt der Nachweis erhalten. Ungültige Snapshot-Daten werden mit
+`OM-TIME-DB-020` abgelehnt; gleiche Änderungszeitpunkte werden nach Journal-ID
+absteigend sortiert.
 
 Manuelle Erstellung schreibt den Eintrag und einen `CREATE`-Journalvermerk
 mit Begründung in derselben Transaktion. Korrektur und Löschung schreiben ihren
@@ -64,9 +69,14 @@ Vermerk ebenfalls transaktional. Scheitert der Journal-Eintrag, wird die
 jeweilige Änderung zurückgerollt. Zeitintervall, Begründung sowie Existenz der
 referenzierten Tätigkeit und des optionalen Projekts werden bei manueller
 Erstellung und Korrektur innerhalb der Transaktion erneut geprüft. Archivierte
-Referenzen bleiben für historische Einträge zulässig. Bereits früher erstellte
-Einträge erhalten keinen nachträglich erfundenen Journalvermerk.
-Vollständige Vorher-/Nachher-Zustände, Journal-UI und Android-Tests fehlen.
+Referenzen bleiben für historische Einträge zulässig. Für ältere Vermerke
+kennzeichnet `snapshot_version=0` die fehlenden vollständigen Snapshots;
+es werden keine Daten erfunden. Die Migration 1→3 führt zuerst die Prüfung
+1→2 aus, 2→3 ergänzt Journalspalten mit diesem Legacy-Marker. Androids
+`SQLiteOpenHelper` führt die Schemaaktualisierung in einer Transaktion aus.
+Eine Journal-UI, Export der Historie und Android-Migrationstests fehlen
+beziehungsweise wurden noch nicht ausgeführt. Start, Wechsel und Stopp
+erzeugen weiterhin keine vollständigen Journal-Snapshots.
 
 SQLite-Operationen für Wechsel, Stop und Korrektur laufen über Transaktionen.
 Ein partieller eindeutiger Index auf eine Konstante verhindert mehrere aktive

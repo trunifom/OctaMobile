@@ -25,10 +25,12 @@ Die Arbeitszeitdaten werden lokal in der app-privaten SQLite-Datenbank
 gespeichert. Das Android-Backup ist im Grundgerüst deaktiviert. Eine eigene
 Sicherung und ein Import werden in einer späteren P1/P4-Erweiterung umgesetzt.
 
-Die experimentelle interne Funktion für manuelle Nachträge speichert eine
-Begründung zusammen mit dem Eintrag; für bestehende ältere Einträge wird keine
-fehlende Begründung erfunden. Eine Oberfläche für Nachträge und eine vollständige
-Änderungshistorie sind noch nicht verfügbar oder geprüft.
+Die experimentelle interne Funktion speichert für neue manuelle Nachträge,
+Korrekturen und Löschungen eine Begründung und den jeweiligen Vorher-/Nachher-
+Stand. Bei älteren Vermerken fehlen diese Angaben teilweise und werden nicht
+erfunden. Eine Oberfläche für Nachträge und eine vollständige Änderungshistorie
+sind noch nicht verfügbar oder geprüft. Die erforderliche Datenbankmigration
+wurde noch nicht auf Android getestet.
 
 ## Uhrzeit und Unsicherheit
 
